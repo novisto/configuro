@@ -59,18 +59,29 @@ func (c *Config) loadInternal(key string, configStruct interface{}) error {
 }
 
 func (c *Config) bindAllEnvsWithPrefix() {
-	envKVRegex := regexp.MustCompile("^" + c.envPrefix + "_" + "(.*?)=.*$")
-	Envvars := os.Environ()
-	for _, env := range Envvars {
-		match := envKVRegex.FindSubmatch([]byte(env))
-		if match != nil {
-			matchUnescaper := strings.NewReplacer("__", "_", "_", ".")
-			matchUnescaped := matchUnescaper.Replace(string(match[1]))
-			err := c.viper.BindEnv(matchUnescaped)
-			if err != nil {
-				// Should never happen tho.
-				panic(err)
-			}
+	prefix := c.envPrefix + "_"
+	matchUnescaper := strings.NewReplacer("__", "_", "_", ".")
+
+	for _, env := range os.Environ() {
+		// Entries are "KEY=VALUE" and a key can contain neither "=" nor a newline, so cutting at the
+		// first "=" identifies the key exactly regardless of what the value contains. Matching the
+		// whole entry with a regex instead made binding depend on the value: "." does not match "\n"
+		// and "$" anchors to end of text, so any value spanning multiple lines failed to match and
+		// the setting was silently never bound.
+		name, _, isKV := strings.Cut(env, "=")
+		if !isKV {
+			continue
+		}
+
+		key, hasPrefix := strings.CutPrefix(name, prefix)
+		if !hasPrefix {
+			continue
+		}
+
+		err := c.viper.BindEnv(matchUnescaper.Replace(key))
+		if err != nil {
+			// Should never happen tho.
+			panic(err)
 		}
 	}
 }
