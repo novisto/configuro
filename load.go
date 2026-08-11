@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/viper"
+	"go.uber.org/multierr"
 )
 
 // Load load config into supported struct.
@@ -45,22 +46,45 @@ func (c *Config) loadInternal(key string, configStruct interface{}) error {
 	}
 
 	// Unmarshalling
+	var md mapstructure.Metadata
 	if key == "" {
-		err = c.viper.Unmarshal(configStruct, c.decodeHook, setTagName(c.tag))
+		err = c.viper.Unmarshal(configStruct, c.decodeHook, setTagName(c.tag), setMetadata(&md))
 	} else {
-		err = c.viper.UnmarshalKey(key, configStruct, c.decodeHook, setTagName(c.tag))
+		err = c.viper.UnmarshalKey(key, configStruct, c.decodeHook, setTagName(c.tag), setMetadata(&md))
 	}
 
 	if err != nil {
 		return fmt.Errorf("error unmarshalling config: %v", err)
 	}
 
+	if c.envLoad {
+		err = c.reportEnvSchemeUsage(key, &md)
+		if err != nil {
+			return err
+		}
+	}
+
 	return nil
 }
 
+// envBinding records the two config keys a single environment variable could mean, so that after
+// unmarshalling we can tell which one the target struct actually claimed.
+type envBinding struct {
+	name      string
+	legacyKey string
+	newKey    string
+}
+
+var (
+	// legacy: "_" separates nesting levels, "__" escapes a literal underscore.
+	legacyEnvUnescaper = strings.NewReplacer("__", "_", "_", ".")
+	// new: "__" separates nesting levels, "_" is a literal underscore.
+	newEnvUnescaper = strings.NewReplacer("__", ".", "_", "_")
+)
+
 func (c *Config) bindAllEnvsWithPrefix() {
 	prefix := c.envPrefix + "_"
-	matchUnescaper := strings.NewReplacer("__", "_", "_", ".")
+	c.envBindings = nil
 
 	for _, env := range os.Environ() {
 		// Entries are "KEY=VALUE" and a key can contain neither "=" nor a newline, so cutting at the
@@ -73,22 +97,87 @@ func (c *Config) bindAllEnvsWithPrefix() {
 			continue
 		}
 
-		key, hasPrefix := strings.CutPrefix(name, prefix)
+		suffix, hasPrefix := strings.CutPrefix(name, prefix)
 		if !hasPrefix {
 			continue
 		}
 
-		err := c.viper.BindEnv(matchUnescaper.Replace(key))
-		if err != nil {
-			// Should never happen tho.
-			panic(err)
+		binding := envBinding{
+			name:      name,
+			legacyKey: strings.ToLower(legacyEnvUnescaper.Replace(suffix)),
+			newKey:    strings.ToLower(newEnvUnescaper.Replace(suffix)),
+		}
+		c.envBindings = append(c.envBindings, binding)
+
+		// Both spellings are registered; whichever names a real field wins, and a name that
+		// resolves under both is reported as ambiguous after unmarshalling. The env var name is
+		// passed explicitly so that viper looks it up verbatim instead of deriving it from the
+		// key, which it cannot do for two schemes at once.
+		c.bindEnvKey(binding.legacyKey, name)
+		if binding.newKey != binding.legacyKey {
+			c.bindEnvKey(binding.newKey, name)
 		}
 	}
+}
+
+func (c *Config) bindEnvKey(key, envName string) {
+	err := c.viper.BindEnv(key, envName)
+	if err != nil {
+		// Should never happen though.
+		panic(err)
+	}
+}
+
+// reportEnvSchemeUsage warns about env vars that only resolved under the deprecated scheme and
+// rejects any whose name means two different real fields. Names matching neither scheme are
+// ignored: carrying the prefix without naming a config key is routine (e.g. APP_CONFIG_PATH).
+func (c *Config) reportEnvSchemeUsage(key string, md *mapstructure.Metadata) error {
+	matched := make(map[string]struct{}, len(md.Keys))
+	for _, matchedKey := range md.Keys {
+		full := strings.ToLower(matchedKey)
+		if key != "" {
+			full = strings.ToLower(key) + c.keyDelimiter + full
+		}
+		matched[full] = struct{}{}
+	}
+
+	var errs error
+	for _, binding := range c.envBindings {
+		if binding.legacyKey == binding.newKey {
+			continue
+		}
+
+		_, legacyMatched := matched[binding.legacyKey]
+		_, newMatched := matched[binding.newKey]
+
+		switch {
+		case legacyMatched && newMatched:
+			errs = multierr.Append(errs, fmt.Errorf(
+				"env var %q is ambiguous: it resolves to both %q (deprecated scheme) and %q (current scheme); rename the setting or the env var",
+				binding.name, binding.legacyKey, binding.newKey))
+		case legacyMatched:
+			c.deprecationHandler(fmt.Sprintf(
+				"env var %q uses the deprecated underscore-escaping scheme for config key %q; rename it to %q",
+				binding.name, binding.legacyKey, c.newSchemeEnvName(binding.legacyKey)))
+		}
+	}
+
+	return errs
+}
+
+func (c *Config) newSchemeEnvName(configKey string) string {
+	return c.envPrefix + "_" + strings.ToUpper(strings.ReplaceAll(configKey, c.keyDelimiter, "__"))
 }
 
 func setTagName(hook string) viper.DecoderConfigOption {
 	return func(c *mapstructure.DecoderConfig) {
 		c.TagName = hook
+	}
+}
+
+func setMetadata(md *mapstructure.Metadata) viper.DecoderConfigOption {
+	return func(c *mapstructure.DecoderConfig) {
+		c.Metadata = md
 	}
 }
 
