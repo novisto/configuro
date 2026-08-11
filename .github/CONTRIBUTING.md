@@ -22,7 +22,7 @@ CI runs the same build, test, and lint steps on every pull request.
 ## Conventions
 
 - Match the surrounding style; the codebase inherits upstream's formatting in places.
-- Public API changes are breaking for the monorepo services that consume this module. Batch them into a major release rather than shipping them piecemeal — a major version also requires a new `/vN` module path, which forces every consumer to update its imports.
+- Public API changes are breaking for the monorepo services that consume this module. Batch them into a major release rather than shipping them piecemeal. A major version also requires a new `/vN` module path, which forces every consumer to update its imports.
 - Keep a regression test with any bugfix.
 
 ## Relationship to upstream

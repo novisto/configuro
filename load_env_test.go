@@ -1,6 +1,7 @@
 package configuro_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -249,5 +250,62 @@ func TestEmptyEnvValueDecodesToEmptyMapAndZeroStruct(t *testing.T) {
 	}
 	if len(loaded.List) != 0 {
 		t.Errorf("expected an empty slice, got %v", loaded.List)
+	}
+}
+
+// A missing config file is optional when ErrIfFileNotFound is false, but any other read failure
+// is fatal either way. Keying the check off PathError.Op == "open" meant an unreadable file was
+// swallowed and Load returned an empty config with a nil error.
+func TestUnreadableConfigFileIsAlwaysAnError(t *testing.T) {
+	for _, errIfNotFound := range []bool{true, false} {
+		t.Run(fmt.Sprintf("errIfFileNotFound=%v", errIfNotFound), func(t *testing.T) {
+			// a directory standing where the file should be: readable path, unreadable content
+			path := filepath.Join(t.TempDir(), "config.yml")
+			if err := os.Mkdir(path, 0o755); err != nil {
+				t.Fatalf("failed to create directory: %v", err)
+			}
+
+			config, err := configuro.NewConfig(
+				configuro.WithoutLoadFromEnvVars(),
+				configuro.WithoutLoadDotEnv(),
+				configuro.WithoutEnvConfigPathOverload(),
+				configuro.WithLoadFromConfigFile(path, errIfNotFound),
+			)
+			if err != nil {
+				t.Fatalf("failed to build config: %v", err)
+			}
+
+			var loaded envOnlyConfig
+			if err := config.Load(&loaded); err == nil {
+				t.Error("expected an error for an unreadable config file, got nil")
+			}
+		})
+	}
+}
+
+func TestMissingConfigFileRespectsErrIfFileNotFound(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "absent.yml")
+
+	for _, errIfNotFound := range []bool{true, false} {
+		t.Run(fmt.Sprintf("errIfFileNotFound=%v", errIfNotFound), func(t *testing.T) {
+			config, err := configuro.NewConfig(
+				configuro.WithoutLoadFromEnvVars(),
+				configuro.WithoutLoadDotEnv(),
+				configuro.WithoutEnvConfigPathOverload(),
+				configuro.WithLoadFromConfigFile(path, errIfNotFound),
+			)
+			if err != nil {
+				t.Fatalf("failed to build config: %v", err)
+			}
+
+			var loaded envOnlyConfig
+			err = config.Load(&loaded)
+			if errIfNotFound && err == nil {
+				t.Error("expected an error for a missing config file, got nil")
+			}
+			if !errIfNotFound && err != nil {
+				t.Errorf("expected a missing config file to be tolerated, got %v", err)
+			}
+		})
 	}
 }

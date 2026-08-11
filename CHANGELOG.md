@@ -10,7 +10,7 @@ Versions v1.0.0 and later are Novisto fork releases and do not correspond to any
 
 ### Added
 
-- Environment variable names may now use `__` as the nesting separator and `_` as a literal underscore. Config keys are conventionally snake_case, so this gives the common case the shorter spelling. The previous inverted mapping still works — see Deprecated.
+- Environment variable names may now use `__` as the nesting separator and `_` as a literal underscore. Config keys are conventionally snake_case, so this gives the common case the shorter spelling. The previous inverted mapping still works (see Deprecated).
 - `WithDeprecationHandler(func(string))` routes deprecation notices; defaults to `slog.Warn`.
 - Default values in `${VAR|default}` expressions may contain `/`, so paths and simple URLs work as defaults. Ported from upstream PR sherifabdlnaby/configuro#8. Query-string URLs are still unsupported, as `?` and `&` remain outside the character class.
 

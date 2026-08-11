@@ -18,7 +18,6 @@ linters:
     - canonicalheader
     - contextcheck
     - copyloopvar
-    - depguard
     - durationcheck
     - errorlint
     - gocritic
@@ -97,54 +96,6 @@ linters:
     - wrapcheck
     - wsl
   settings:
-    depguard:
-      rules:
-        gauth-core-isolation:
-          list-mode: lax
-          files:
-            - "**/gauth-service/internal/core/**/*.go"
-          deny:
-            - pkg: "gauth-service/internal/adapter"
-              desc: "Architectural violation: 'gauth-service/core' cannot import from 'adapter'."
-            - pkg: "gauth-service/data"
-              desc: "Architectural violation: 'gauth-service/core' cannot import from 'data'."
-        gdocuments-core-isolation:
-          list-mode: lax
-          files:
-            - "**/gdocuments-service/internal/core/**/*.go"
-          deny:
-            - pkg: "gdocuments-service/internal/adapter"
-              desc: "Architectural violation: 'gdocuments-service/core' cannot import from 'adapter'."
-            - pkg: "gdocuments-service/data"
-              desc: "Architectural violation: 'gdocuments-service/core' cannot import from 'data'."
-        gdocuments-adapter-isolation:
-          list-mode: lax
-          files:
-            - "**/gdocuments-service/internal/adapter/**/*.go"
-          deny:
-            - pkg: "gdocuments-service/internal/config"
-              desc: "Architectural violation: adapters cannot import config directly; receive dependencies via constructor injection."
-        newvisto-core-isolation:
-          list-mode: lax
-          files:
-            - "**/newvisto-worker/internal/core/**/*.go"
-          deny:
-            - pkg: "github.com/novisto/monovisto/backend/tools/newvisto-worker/internal/adapter"
-              desc: "Architectural violation: 'github.com/novisto/monovisto/backend/tools/newvisto-worker/internal/core' cannot import from 'adapter'."
-        sentry-triage-core-isolation:
-          list-mode: lax
-          files:
-            - "**/sentry-triage-worker/internal/core/**/*.go"
-          deny:
-            - pkg: "github.com/novisto/monovisto/backend/tools/sentry-triage-worker/internal/adapter"
-              desc: "Architectural violation: 'github.com/novisto/monovisto/backend/tools/sentry-triage-worker/internal/core' cannot import from 'adapter'."
-        mock-idp-core-isolation:
-          list-mode: lax
-          files:
-            - "**/mock-idp/internal/core/**/*.go"
-          deny:
-            - pkg: "github.com/novisto/monovisto/backend/tools/mock-idp/internal/adapter"
-              desc: "Architectural violation: 'github.com/novisto/monovisto/backend/tools/mock-idp/internal/core' cannot import from 'adapter'."
     gosec:
       excludes:
         - G117
@@ -209,10 +160,6 @@ linters:
       - linters:
           - errcheck
         source: resp.Result().*
-      - linters:
-          - gosec
-        text: "G703"
-        path: tools/seedeux/
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0

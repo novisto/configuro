@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"reflect"
 	"regexp"
@@ -35,13 +36,16 @@ func (c *Config) loadInternal(key string, configStruct interface{}) error {
 	if c.configFileLoad {
 		err := c.viper.ReadInConfig()
 		if err != nil {
-			pathErr := &os.PathError{}
-			ok := errors.As(err, &pathErr)
-			if !ok {
+			// Only a genuinely absent file is optional. Any other failure -- unreadable,
+			// corrupt, or a directory standing where the file should be -- is fatal whatever
+			// configFileErrIfNotFound says, because continuing hands back an empty config the
+			// caller never asked for. Keying off PathError.Op == "open" missed those.
+			var notFound viper.ConfigFileNotFoundError
+			if !errors.Is(err, fs.ErrNotExist) && !errors.As(err, &notFound) {
 				return fmt.Errorf("error reading config data: %w", err)
 			}
 
-			if c.configFileErrIfNotFound && pathErr.Op == "open" {
+			if c.configFileErrIfNotFound {
 				return fmt.Errorf("error config file not found. err: %w", err)
 			}
 		}
@@ -210,19 +214,7 @@ func stringJSONArrayToSlice() func(f reflect.Type, t reflect.Type, data interfac
 			jsonArray := make([]interface{}, 0)
 			err := json.Unmarshal([]byte(raw), &jsonArray)
 			if err != nil {
-				// Try comma separated format too
-				if f.Kind() != reflect.String || t.Kind() != reflect.Slice {
-					return data, nil
-				}
-
-				raw, isString := data.(string)
-				if !isString {
-					return data, nil
-				}
-				if raw == "" {
-					return []string{}, nil
-				}
-
+				// Not JSON, so fall back to a comma separated list.
 				ret = strings.Split(raw, ",")
 			} else {
 				ret = jsonArray

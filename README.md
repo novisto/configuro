@@ -21,7 +21,7 @@
 >
 > `novisto/configuro` diverged from [`sherifabdlnaby/configuro`](https://github.com/sherifabdlnaby/configuro) and is maintained independently. Upstream `master` has had no commits since September 2022 and its last release is v0.0.3; the two open PRs from 2026 were closed unmerged by the maintainer.
 >
-> We have since migrated to `go-viper/mapstructure/v2` and current viper, and changed environment variable handling in ways upstream does not have. **Do not attempt to sync with upstream** — the module path differs and the histories no longer reconcile. Fixes made here are not sent upstream.
+> We have since migrated to `go-viper/mapstructure/v2` and current viper, and changed environment variable handling in ways upstream does not have. **Do not attempt to sync with upstream.** The module path differs and the histories no longer reconcile. Fixes made here are not sent upstream.
 
 # Introduction
 
@@ -125,7 +125,7 @@ After the prefix, the variable name maps to a config key like this:
 
 | In the env var name | Means |
 |---|---|
-| `__` (double underscore) | a nesting level — the `.` in a config key |
+| `__` (double underscore) | a nesting level, the `.` in a config key |
 | `_` (single underscore) | a literal underscore in the key's own name |
 
 Config keys are conventionally snake_case, so literal underscores are the common case and get the shorter spelling.
@@ -139,7 +139,7 @@ Config keys are conventionally snake_case, so literal underscores are the common
 
 ##### Deprecated: the inverted scheme
 
-Before v1.1.0 the mapping was the other way round — `_` was the nesting separator and `__` escaped a literal underscore, so the last example was `CONFIG_DEUTSCHEBANK_SFTP__KNOWN__HOSTS__PATH`.
+Before v1.1.0 the mapping was the other way round, `_` was the nesting separator and `__` escaped a literal underscore, so the last example was `CONFIG_DEUTSCHEBANK_SFTP__KNOWN__HOSTS__PATH`.
 
 Both spellings are still accepted, so existing variables keep working. A name that only resolves under the old scheme logs a deprecation warning naming its replacement; route those wherever you like with `configuro.WithDeprecationHandler(func(string))`, which defaults to `slog.Warn`. Support for the old scheme is removed in v2.0.0.
 
