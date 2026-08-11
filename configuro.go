@@ -380,7 +380,5 @@ func (c *Config) enableConfigFileLoad() error {
 
 func (c *Config) enableEnvLoad() {
 	c.viper.SetEnvPrefix(c.envPrefix)
-	// Viper add the `prefix` + '_' to the Key *before* passing it to Key Replacer,causing the replacer to replace the '_' with '__' when it shouldn't.
-	// by adding the Prefix to the replacer twice, this will let the replacer escapes the prefix as it scans through the string.
 	c.viper.AutomaticEnv()
 }

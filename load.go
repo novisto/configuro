@@ -111,7 +111,8 @@ func (c *Config) bindAllEnvsWithPrefix() {
 
 		// Both spellings are registered; whichever names a real field wins, and a name that
 		// resolves under both is reported as ambiguous after unmarshalling. The env var name is
-		// passed explicitly because viper's key replacer only encodes the legacy scheme.
+		// passed explicitly so that viper looks it up verbatim instead of deriving it from the
+		// key, which it cannot do for two schemes at once.
 		c.bindEnvKey(binding.legacyKey, name)
 		if binding.newKey != binding.legacyKey {
 			c.bindEnvKey(binding.newKey, name)
@@ -122,7 +123,7 @@ func (c *Config) bindAllEnvsWithPrefix() {
 func (c *Config) bindEnvKey(key, envName string) {
 	err := c.viper.BindEnv(key, envName)
 	if err != nil {
-		// Should never happen tho.
+		// Should never happen though.
 		panic(err)
 	}
 }
