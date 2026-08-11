@@ -35,3 +35,6 @@ Thumbs.db
 
 ### VisualStudioCode template
 .vscode/*
+
+### Build artifacts
+example/example
