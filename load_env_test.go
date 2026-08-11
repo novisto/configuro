@@ -83,13 +83,35 @@ func TestEnvVarWithMultiLineValueContainingEqualsIsBound(t *testing.T) {
 	}
 }
 
-func TestEnvVarWithEmptyValueIsBound(t *testing.T) {
-	t.Setenv("APP_EMPTY", "")
+// viper treats an empty env var as unset unless AllowEmptyEnv is on, so an empty value cannot
+// clear a value coming from the config file. Documenting it because the binding path itself
+// handles empty values fine, which makes the resulting behaviour surprising.
+func TestEnvVarWithEmptyValueDoesNotOverrideConfigFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yml")
+	if err := os.WriteFile(path, []byte("blob: \"from-file\"\n"), 0o600); err != nil {
+		t.Fatalf("failed to write config file: %v", err)
+	}
 
-	loaded := loadEnvOnly(t)
+	t.Setenv("APP_BLOB", "")
 
-	if loaded.Empty != "" {
-		t.Errorf("expected empty string, got %q", loaded.Empty)
+	config, err := configuro.NewConfig(
+		configuro.WithLoadFromEnvVars("APP"),
+		configuro.WithoutLoadDotEnv(),
+		configuro.WithoutEnvConfigPathOverload(),
+		configuro.WithLoadFromConfigFile(path, true),
+	)
+	if err != nil {
+		t.Fatalf("failed to build config: %v", err)
+	}
+
+	var loaded envOnlyConfig
+	if err := config.Load(&loaded); err != nil {
+		t.Fatalf("failed to load config: %v", err)
+	}
+
+	if loaded.Blob != "from-file" {
+		t.Errorf("expected config file value to survive an empty env var, got %q", loaded.Blob)
 	}
 }
 
