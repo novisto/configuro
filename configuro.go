@@ -10,11 +10,11 @@ import (
 
 	"github.com/go-playground/locales/en"
 	ut "github.com/go-playground/universal-translator"
-	ens "github.com/go-playground/validator/translations/en"
+	"github.com/go-playground/validator/v10"
+	ens "github.com/go-playground/validator/v10/translations/en"
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/joho/godotenv"
 	"github.com/spf13/viper"
-	"gopkg.in/go-playground/validator.v9"
 )
 
 // Config Loads and WithValidateByTags Arbitrary structs based on options (set at constructing)
@@ -101,10 +101,6 @@ func (c *Config) initialize() error {
 				return fmt.Errorf("error loading .env envvars from \"%s\": %s", c.envDotFilePath, err.Error())
 			}
 		}
-	}
-
-	if c.envLoad {
-		c.enableEnvLoad()
 	}
 
 	if c.configFileLoad {
@@ -388,9 +384,4 @@ func (c *Config) enableConfigFileLoad() error {
 
 	c.viper.SetConfigFile(c.configFilepath)
 	return nil
-}
-
-func (c *Config) enableEnvLoad() {
-	c.viper.SetEnvPrefix(c.envPrefix)
-	c.viper.AutomaticEnv()
 }

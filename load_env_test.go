@@ -130,10 +130,9 @@ func TestNestedEnvVarWithMultiLineValueIsBoundInFull(t *testing.T) {
 	}
 }
 
-// The AutomaticEnv path resolves keys that viper already knows from the config file. It transforms
-// only the key via SetEnvKeyReplacer and reads the value with os.LookupEnv, so unlike the binding
-// path it was never value-dependent. This guards that property.
-func TestAutomaticEnvOverridesConfigFileWithMultiLineValue(t *testing.T) {
+// Env vars override config file values, including multi-line ones. This used to rely on viper's
+// AutomaticEnv; it now goes through the explicit bindings, so this guards the replacement path.
+func TestEnvVarOverridesConfigFileWithMultiLineValue(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yml")
 	if err := os.WriteFile(path, []byte("blob: \"from-file\"\n"), 0o600); err != nil {
@@ -160,5 +159,50 @@ func TestAutomaticEnvOverridesConfigFileWithMultiLineValue(t *testing.T) {
 
 	if loaded.Blob != value {
 		t.Errorf("expected env to override config file with full value\n got: %q\nwant: %q", loaded.Blob, value)
+	}
+}
+
+// Ported from upstream PR sherifabdlnaby/configuro#8: the default-value character class
+// excluded "/", so a path or URL default failed to match and was left unexpanded.
+func TestExpandEnvVarDefaultCanContainSlash(t *testing.T) {
+	type expandConfig struct {
+		Path string `config:"path"`
+		URL  string `config:"url"`
+		Port string `config:"port"`
+	}
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yml")
+	body := "path: \"${UNSET_PATH_VAR|/etc/app/config.yml}\"\n" +
+		"url: \"${UNSET_URL_VAR|http://localhost/health}\"\n" +
+		"port: \"${UNSET_PORT_VAR|8080}\"\n"
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatalf("failed to write config file: %v", err)
+	}
+
+	config, err := configuro.NewConfig(
+		configuro.WithoutLoadFromEnvVars(),
+		configuro.WithoutLoadDotEnv(),
+		configuro.WithoutEnvConfigPathOverload(),
+		configuro.WithLoadFromConfigFile(path, true),
+		configuro.WithExpandEnvVars(),
+	)
+	if err != nil {
+		t.Fatalf("failed to build config: %v", err)
+	}
+
+	var loaded expandConfig
+	if err := config.Load(&loaded); err != nil {
+		t.Fatalf("failed to load config: %v", err)
+	}
+
+	if loaded.Path != "/etc/app/config.yml" {
+		t.Errorf("expected path default to expand, got %q", loaded.Path)
+	}
+	if loaded.URL != "http://localhost/health" {
+		t.Errorf("expected url default to expand, got %q", loaded.URL)
+	}
+	if loaded.Port != "8080" {
+		t.Errorf("expected port default to expand, got %q", loaded.Port)
 	}
 }

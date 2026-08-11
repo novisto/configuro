@@ -4,8 +4,8 @@ import (
 	"errors"
 	"reflect"
 
+	"github.com/go-playground/validator/v10"
 	"go.uber.org/multierr"
-	"gopkg.in/go-playground/validator.v9"
 )
 
 // Validatable Any Type that Implements this interface will have its WithValidateByTags() function called when validating config.

@@ -3,8 +3,8 @@ package configuro
 import (
 	"fmt"
 
+	"github.com/go-playground/validator/v10"
 	"go.uber.org/multierr"
-	"gopkg.in/go-playground/validator.v9"
 )
 
 // ErrValidationErrors Error that hold multiple errors.

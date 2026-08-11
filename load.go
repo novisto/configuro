@@ -292,7 +292,9 @@ func stringJSONObjToStruct() func(f reflect.Type, t reflect.Type, data interface
 }
 
 func expandEnvVariablesWithDefaults() func(f reflect.Type, t reflect.Type, data interface{}) (interface{}, error) {
-	configWithEnvExpand := regexp.MustCompile(`(\${([\w@.]+)(\|([\w@.:,]+)?)?})`)
+	// "/" is in the default-value class so paths and simple URLs work as defaults. Note the
+	// class is still restrictive: "?" and "&" are absent, so query-string URLs do not expand.
+	configWithEnvExpand := regexp.MustCompile(`(\${([\w@.]+)(\|([\w@./:,]+)?)?})`)
 	exactMatchEnvExpand := regexp.MustCompile(`^` + configWithEnvExpand.String() + `$`)
 	return func(
 		f reflect.Type,

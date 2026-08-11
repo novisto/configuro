@@ -1,21 +1,13 @@
 # Security Policy
 
-## Supported Versions
+## Supported versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+This is an internal Novisto fork of [sherifabdlnaby/configuro](https://github.com/sherifabdlnaby/configuro), consumed only by services inside the Novisto monorepo. Only the latest tagged release is supported; older tags receive no fixes.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+## Reporting a vulnerability
 
-## Reporting a Vulnerability
+Report privately through [GitHub's private vulnerability reporting](https://github.com/novisto/configuro/security/advisories/new) rather than opening a public issue.
 
-Use this section to tell people how to report a vulnerability.
+If you are inside Novisto, raise it through the usual internal security channel instead — that reaches the right people faster.
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+Please do not report vulnerabilities here that belong to upstream `sherifabdlnaby/configuro`; this fork does not send changes upstream.
