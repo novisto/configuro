@@ -80,8 +80,6 @@ func TestEnvVarsEscaping(t *testing.T) {
 	t.Setenv("CONFIG_NESTED_KEY__A_B", "AB")
 	t.Setenv("CONFIG_NESTED_KEY-B_A", "BA")
 	t.Setenv("CONFIG_NESTED_KEY-B_B", "BB")
-	t.Setenv("CONFIG_NESTED_KEY-B_B", "BB")
-	t.Setenv("CONFIG_NESTED_KEY-B_B", "BB")
 
 	tests := []test{
 		{name: "Renaming", config: envOnlyWithoutPrefix, expected: Example{
@@ -181,7 +179,6 @@ func TestLoadFromEnvVarsOnly(t *testing.T) {
 }
 
 func TestLoadDotEnv(t *testing.T) {
-	// Clear Env that may be set up by previous tests. So that .env values are not overridden
 
 	dotEnvFile, err := os.CreateTemp("", "*.env")
 	if err != nil {

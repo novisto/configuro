@@ -206,3 +206,48 @@ func TestExpandEnvVarDefaultCanContainSlash(t *testing.T) {
 		t.Errorf("expected port default to expand, got %q", loaded.Port)
 	}
 }
+
+// The map and struct decode hooks returned []string{} for an empty value, which is the wrong
+// shape for their targets. They now return an empty map. mapstructure tolerated both and leaves
+// a zero-entry target nil either way, so this pins the observable behaviour: an empty value
+// decodes without error and yields empty results rather than a type error.
+func TestEmptyEnvValueDecodesToEmptyMapAndZeroStruct(t *testing.T) {
+	type inner struct {
+		A int    `config:"a"`
+		B string `config:"b"`
+	}
+	type cfg struct {
+		IntMap map[string]int `config:"intmap"`
+		Obj    inner          `config:"obj"`
+		List   []int          `config:"list"`
+	}
+
+	t.Setenv("APP_INTMAP", "")
+	t.Setenv("APP_OBJ", "")
+	t.Setenv("APP_LIST", "")
+
+	config, err := configuro.NewConfig(
+		configuro.WithLoadFromEnvVars("APP"),
+		configuro.WithoutLoadDotEnv(),
+		configuro.WithoutEnvConfigPathOverload(),
+		configuro.WithoutLoadFromConfigFile(),
+	)
+	if err != nil {
+		t.Fatalf("failed to build config: %v", err)
+	}
+
+	var loaded cfg
+	if err := config.Load(&loaded); err != nil {
+		t.Fatalf("failed to load config: %v", err)
+	}
+
+	if len(loaded.IntMap) != 0 {
+		t.Errorf("expected an empty map, got %v", loaded.IntMap)
+	}
+	if loaded.Obj != (inner{}) {
+		t.Errorf("expected a zero struct, got %+v", loaded.Obj)
+	}
+	if len(loaded.List) != 0 {
+		t.Errorf("expected an empty slice, got %v", loaded.List)
+	}
+}

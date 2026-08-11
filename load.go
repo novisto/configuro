@@ -248,7 +248,7 @@ func stringJSONObjToMap() func(f reflect.Type, t reflect.Type, data interface{})
 			return data, nil
 		}
 		if raw == "" {
-			return []string{}, nil
+			return map[string]interface{}{}, nil
 		}
 
 		var ret interface{}
@@ -278,7 +278,7 @@ func stringJSONObjToStruct() func(f reflect.Type, t reflect.Type, data interface
 			return data, nil
 		}
 		if raw == "" {
-			return []string{}, nil
+			return map[string]interface{}{}, nil
 		}
 
 		var ret interface{}
