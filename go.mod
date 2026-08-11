@@ -1,6 +1,6 @@
 module github.com/novisto/configuro
 
-go 1.24
+go 1.26
 
 require (
 	github.com/go-playground/locales v0.14.1

@@ -54,7 +54,11 @@ func TestNewSchemeSpellingBindsNestedKey(t *testing.T) {
 	}
 
 	if loaded.Deutschebank.Sftp.KnownHostsPath != hosts {
-		t.Errorf("expected new-scheme spelling to bind\n got: %q\nwant: %q", loaded.Deutschebank.Sftp.KnownHostsPath, hosts)
+		t.Errorf(
+			"expected new-scheme spelling to bind\n got: %q\nwant: %q",
+			loaded.Deutschebank.Sftp.KnownHostsPath,
+			hosts,
+		)
 	}
 }
 
@@ -68,7 +72,11 @@ func TestLegacySchemeSpellingStillBinds(t *testing.T) {
 	}
 
 	if loaded.Deutschebank.Sftp.KnownHostsPath != hosts {
-		t.Errorf("expected legacy spelling to keep working\n got: %q\nwant: %q", loaded.Deutschebank.Sftp.KnownHostsPath, hosts)
+		t.Errorf(
+			"expected legacy spelling to keep working\n got: %q\nwant: %q",
+			loaded.Deutschebank.Sftp.KnownHostsPath,
+			hosts,
+		)
 	}
 }
 

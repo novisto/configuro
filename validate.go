@@ -1,6 +1,7 @@
 package configuro
 
 import (
+	"errors"
 	"reflect"
 
 	"go.uber.org/multierr"
@@ -40,7 +41,8 @@ func (c *Config) validateTags(configStruct interface{}) error {
 	// validate tags
 	err := c.validator.Struct(configStruct)
 	if err != nil {
-		errorLists, ok := err.(validator.ValidationErrors)
+		var errorLists validator.ValidationErrors
+		ok := errors.As(err, &errorLists)
 		if ok {
 			for _, tagErr := range errorLists {
 				// Add translated Tag error.

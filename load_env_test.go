@@ -122,7 +122,11 @@ func TestNestedEnvVarWithMultiLineValueIsBoundInFull(t *testing.T) {
 	loaded := loadEnvOnly(t)
 
 	if loaded.Sftp.KnownHostsPath != hosts {
-		t.Errorf("expected sftp.known_hosts_path to be bound in full\n got: %q\nwant: %q", loaded.Sftp.KnownHostsPath, hosts)
+		t.Errorf(
+			"expected sftp.known_hosts_path to be bound in full\n got: %q\nwant: %q",
+			loaded.Sftp.KnownHostsPath,
+			hosts,
+		)
 	}
 }
 

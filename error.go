@@ -27,16 +27,22 @@ type ErrValidationFunc struct {
 }
 
 func newErrFieldTagValidation(field validator.FieldError, message string) *ErrValidationTag {
+	// validator.FieldError embeds error, so this holds for every real implementation.
+	var fieldErr error
+	if asErr, isErr := field.(error); isErr {
+		fieldErr = asErr
+	}
+
 	return &ErrValidationTag{
 		field:   field.Namespace(),
 		message: message,
-		err:     field.(error),
+		err:     fieldErr,
 		tag:     field.Tag(),
 	}
 }
 
 func newErrValidate(field string, err error) *ErrValidationFunc {
-	//TODO Get field name for extra context (need to update the recursive validate function to supply the path of the err)
+	// TODO Get field name for extra context (need to update the recursive validate function to supply the path of the err)
 	return &ErrValidationFunc{
 		field: field,
 		err:   err,
