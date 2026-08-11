@@ -2,6 +2,7 @@ package configuro
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -34,6 +35,8 @@ type Config struct {
 	validateTag                string
 	tag                        string
 	keyDelimiter               string
+	deprecationHandler         func(string)
+	envBindings                []envBinding
 	viper                      *viper.Viper
 	validator                  *validator.Validate
 	validatorTrans             ut.Translator
@@ -81,6 +84,7 @@ func DefaultOptions() []ConfigOptions {
 		WithValidateByFunc(false, true),
 		Tag("config", "validate"),
 		KeyDelimiter("."),
+		WithDeprecationHandler(func(msg string) { slog.Warn(msg) }),
 	}
 }
 
@@ -277,6 +281,20 @@ func Tag(structTag, validateTag string) ConfigOptions {
 	}
 }
 
+// WithDeprecationHandler sets the callback used to report an environment variable that resolved
+// through the deprecated underscore-escaping scheme. Defaults to slog.Warn.
+func WithDeprecationHandler(handler func(string)) ConfigOptions {
+	return func(h *Config) error {
+		if handler == nil {
+			return fmt.Errorf("deprecation handler must not be nil")
+		}
+
+		h.deprecationHandler = handler
+
+		return nil
+	}
+}
+
 // KeyDelimiter Сhange default key delimiter.
 func KeyDelimiter(keyDelimiter string) ConfigOptions {
 	return func(h *Config) error {
@@ -364,6 +382,5 @@ func (c *Config) enableEnvLoad() {
 	c.viper.SetEnvPrefix(c.envPrefix)
 	// Viper add the `prefix` + '_' to the Key *before* passing it to Key Replacer,causing the replacer to replace the '_' with '__' when it shouldn't.
 	// by adding the Prefix to the replacer twice, this will let the replacer escapes the prefix as it scans through the string.
-	c.viper.SetEnvKeyReplacer(strings.NewReplacer(c.envPrefix+"_", c.envPrefix+"_", "_", "__", ".", "_"))
 	c.viper.AutomaticEnv()
 }
