@@ -1,6 +1,7 @@
 package configuro
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -9,11 +10,11 @@ import (
 
 	"github.com/go-playground/locales/en"
 	ut "github.com/go-playground/universal-translator"
-	ens "github.com/go-playground/validator/translations/en"
+	"github.com/go-playground/validator/v10"
+	ens "github.com/go-playground/validator/v10/translations/en"
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/joho/godotenv"
 	"github.com/spf13/viper"
-	"gopkg.in/go-playground/validator.v9"
 )
 
 // Config Loads and WithValidateByTags Arbitrary structs based on options (set at constructing)
@@ -102,10 +103,6 @@ func (c *Config) initialize() error {
 		}
 	}
 
-	if c.envLoad {
-		c.enableEnvLoad()
-	}
-
 	if c.configFileLoad {
 		err := c.enableConfigFileLoad()
 		if err != nil {
@@ -118,7 +115,10 @@ func (c *Config) initialize() error {
 
 	// Tag validator
 	if c.validateUsingTags {
-		c.enableValidateUsingTag()
+		err := c.enableValidateUsingTag()
+		if err != nil {
+			return err
+		}
 	}
 
 	return nil
@@ -136,14 +136,14 @@ type ConfigOptions func(*Config) error
 //     1. comma separated list.
 //     2. json encoded array in a string.
 //   - Maps and objects can be declared in environment using a json encoded object in a string.
-func WithLoadFromEnvVars(EnvPrefix string) ConfigOptions {
+func WithLoadFromEnvVars(envPrefix string) ConfigOptions {
 	return func(h *Config) error {
-		if EnvPrefix == "" {
-			return fmt.Errorf("env prefix must be declared")
+		if envPrefix == "" {
+			return errors.New("env prefix must be declared")
 		}
 
 		h.envLoad = true
-		h.envPrefix = strings.ToUpper(EnvPrefix)
+		h.envPrefix = strings.ToUpper(envPrefix)
 
 		return nil
 	}
@@ -180,11 +180,11 @@ func WithoutLoadDotEnv() ConfigOptions {
 //   - Supported Formats/Extensions (.yml, .yaml, .toml, .json)
 //   - ErrIfFileNotFound let you determine behavior when files is not found.
 //     Typically if you rely on Environment Variables you may not need to Error if file is not found.
-func WithLoadFromConfigFile(Filepath string, ErrIfFileNotFound bool) ConfigOptions {
+func WithLoadFromConfigFile(filePath string, errIfFileNotFound bool) ConfigOptions {
 	return func(h *Config) error {
 		h.configFileLoad = true
-		h.configFileErrIfNotFound = ErrIfFileNotFound
-		return h.setConfigFilepath(Filepath)
+		h.configFileErrIfNotFound = errIfFileNotFound
+		return h.setConfigFilepath(filePath)
 	}
 }
 
@@ -286,7 +286,7 @@ func Tag(structTag, validateTag string) ConfigOptions {
 func WithDeprecationHandler(handler func(string)) ConfigOptions {
 	return func(h *Config) error {
 		if handler == nil {
-			return fmt.Errorf("deprecation handler must not be nil")
+			return errors.New("deprecation handler must not be nil")
 		}
 
 		h.deprecationHandler = handler
@@ -325,7 +325,7 @@ func (c *Config) setConfigFilepath(path string) error {
 	// Check extension
 	ext := filepath.Ext(path)
 	if ext == "" {
-		return fmt.Errorf("config file has no extension")
+		return errors.New("config file has no extension")
 	}
 
 	isSupported := isSupportedExtension(ext)
@@ -338,13 +338,19 @@ func (c *Config) setConfigFilepath(path string) error {
 	return nil
 }
 
-func (c *Config) enableValidateUsingTag() {
+func (c *Config) enableValidateUsingTag() error {
 	c.validator = validator.New()
 	c.validator.SetTagName(c.validateTag)
 	// Get English Errors
 	uni := ut.New(en.New(), en.New())
 	c.validatorTrans, _ = uni.GetTranslator("en")
-	_ = ens.RegisterDefaultTranslations(c.validator, c.validatorTrans)
+
+	err := ens.RegisterDefaultTranslations(c.validator, c.validatorTrans)
+	if err != nil {
+		return fmt.Errorf("error registering validator translations: %w", err)
+	}
+
+	return nil
 }
 
 func (c *Config) addDecoderConfig() {
@@ -356,7 +362,9 @@ func (c *Config) addDecoderConfig() {
 		mapstructure.StringToIPHookFunc(),
 	}
 	if c.configEnvExpand {
-		DefaultDecodeHookFuncs = append([]mapstructure.DecodeHookFunc{expandEnvVariablesWithDefaults()}, DefaultDecodeHookFuncs...)
+		DefaultDecodeHookFuncs = append(
+			[]mapstructure.DecodeHookFunc{expandEnvVariablesWithDefaults()},
+			DefaultDecodeHookFuncs...)
 	}
 	c.decodeHook = viper.DecodeHook(mapstructure.ComposeDecodeHookFunc(
 		DefaultDecodeHookFuncs...,
@@ -376,9 +384,4 @@ func (c *Config) enableConfigFileLoad() error {
 
 	c.viper.SetConfigFile(c.configFilepath)
 	return nil
-}
-
-func (c *Config) enableEnvLoad() {
-	c.viper.SetEnvPrefix(c.envPrefix)
-	c.viper.AutomaticEnv()
 }

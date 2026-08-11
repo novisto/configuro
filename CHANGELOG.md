@@ -1,0 +1,48 @@
+# Changelog
+
+All notable changes to this fork are documented here. This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Versions v1.0.0 and later are Novisto fork releases and do not correspond to any upstream release.
+
+## [Unreleased]
+
+## [1.1.0]
+
+### Added
+
+- Environment variable names may now use `__` as the nesting separator and `_` as a literal underscore. Config keys are conventionally snake_case, so this gives the common case the shorter spelling. The previous inverted mapping still works (see Deprecated).
+- `WithDeprecationHandler(func(string))` routes deprecation notices; defaults to `slog.Warn`.
+- Default values in `${VAR|default}` expressions may contain `/`, so paths and simple URLs work as defaults. Ported from upstream PR sherifabdlnaby/configuro#8. Query-string URLs are still unsupported, as `?` and `&` remain outside the character class.
+
+### Changed
+
+- `validator` v9 to v10. The v9 setup pulled the validator from `gopkg.in/go-playground/validator.v9` while taking its translations from `github.com/go-playground/validator`, two module paths that only agreed because upstream's own code crossed them. These collapse into `github.com/go-playground/validator/v10`.
+- `enableValidateUsingTag` propagates the error from `RegisterDefaultTranslations` instead of discarding it, so a translator failure surfaces rather than yielding a validator that emits no messages.
+
+### Deprecated
+
+- The original underscore mapping, where `_` separated nesting levels and `__` escaped a literal underscore. Both spellings are accepted and a name resolving only under the old one logs a warning naming its replacement. Removed in 2.0.0.
+
+### Fixed
+
+- **Environment variables whose value contained a newline were silently ignored.** Discovery matched each `os.Environ()` entry against `^PREFIX_(.*?)=.*$`; because `.` does not match `\n` and `$` anchors to end of text, a multi-line value failed to match and the key was never bound. The setting was then left at its zero value unless it also appeared in the config file, which is why the failure looked intermittent. Values with a merely trailing newline were affected too. Keys are now identified by cutting at the first `=`, which cannot depend on the value.
+- An environment variable name that resolves to two distinct config fields is rejected at load time instead of silently binding one of them.
+- Five type assertions in the decode hooks could panic. Guarding on `f.Kind() == reflect.String` is not sufficient, because a named string type has that kind while failing a `data.(string)` assertion.
+
+### Removed
+
+- `SetEnvKeyReplacer`, along with viper's `AutomaticEnv` and `SetEnvPrefix` wiring. The replacer was applied to explicitly-bound variable names as well as derived ones, which made the current scheme impossible to resolve. Removing it also collapses the two inverted copies of the name mapping into one implementation. Every prefixed variable is bound explicitly, so the fallback was redundant.
+
+## [1.0.1]
+
+- Migrated to `go-viper/mapstructure/v2`.
+
+## [1.0.0]
+
+- Dependency updates; Go 1.24.
+- Fixed environment variable discovery for base64 values containing `=` by making the key capture non-greedy.
+
+[Unreleased]: https://github.com/novisto/configuro/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/novisto/configuro/compare/v1.0.1...v1.1.0
+[1.0.1]: https://github.com/novisto/configuro/compare/v1.0.0...v1.0.1
+[1.0.0]: https://github.com/novisto/configuro/releases/tag/v1.0.0

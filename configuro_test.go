@@ -1,9 +1,8 @@
-// nolint
 package configuro_test
 
 import (
+	"errors"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -19,8 +18,10 @@ type Example struct {
 }
 
 type Nested struct {
-	Key         Key
-	Key_A       *Key
+	Key Key
+	//nolint:staticcheck // underscore in the field name is the point: it exercises key/env-name mapping
+	Key_A *Key
+	//nolint:staticcheck // ditto, with an explicit config tag overriding the field name
 	Key_X       *Key `config:"key-b"`
 	Number      int
 	NumberList1 []int
@@ -29,7 +30,8 @@ type Nested struct {
 	KeyMap      map[string]Key
 	KeySlice    []Key
 	IntMap      map[string]int
-	private     string
+	//nolint:unused // present to assert unexported fields are skipped when decoding
+	private string
 }
 
 type Key struct {
@@ -72,14 +74,12 @@ func TestEnvVarsEscaping(t *testing.T) {
 	}
 
 	// Set Values
-	_ = os.Setenv("CONFIG_NESTED_KEY_A", "A")
-	_ = os.Setenv("CONFIG_NESTED_KEY_B", "B")
-	_ = os.Setenv("CONFIG_NESTED_KEY__A_A", "AA")
-	_ = os.Setenv("CONFIG_NESTED_KEY__A_B", "AB")
-	_ = os.Setenv("CONFIG_NESTED_KEY-B_A", "BA")
-	_ = os.Setenv("CONFIG_NESTED_KEY-B_B", "BB")
-	_ = os.Setenv("CONFIG_NESTED_KEY-B_B", "BB")
-	_ = os.Setenv("CONFIG_NESTED_KEY-B_B", "BB")
+	t.Setenv("CONFIG_NESTED_KEY_A", "A")
+	t.Setenv("CONFIG_NESTED_KEY_B", "B")
+	t.Setenv("CONFIG_NESTED_KEY__A_A", "AA")
+	t.Setenv("CONFIG_NESTED_KEY__A_B", "AB")
+	t.Setenv("CONFIG_NESTED_KEY-B_A", "BA")
+	t.Setenv("CONFIG_NESTED_KEY-B_B", "BB")
 
 	tests := []test{
 		{name: "Renaming", config: envOnlyWithoutPrefix, expected: Example{
@@ -112,7 +112,11 @@ func TestEnvVarsEscaping(t *testing.T) {
 				example.Nested.Key_A.B != test.expected.Nested.Key_A.B ||
 				example.Nested.Key_X.A != test.expected.Nested.Key_X.A ||
 				example.Nested.Key_X.B != test.expected.Nested.Key_X.B {
-				t.Errorf("Loaded Values doesn't equal expected values. loaded: %v, expected: %v", example, test.expected)
+				t.Errorf(
+					"Loaded Values doesn't equal expected values. loaded: %v, expected: %v",
+					example,
+					test.expected,
+				)
 			}
 		})
 	}
@@ -140,11 +144,11 @@ func TestLoadFromEnvVarsOnly(t *testing.T) {
 	}
 
 	// Set osEnvVars
-	_ = os.Setenv("PREFIX_NESTED_KEY_A", "X")
-	_ = os.Setenv("PREFIX_NESTED_KEY_B", "Y")
-	_ = os.Setenv("CONFIG_NESTED_KEY_A", "A=")
-	_ = os.Setenv("CONFIG_NESTED_KEY_B", "B")
-	_ = os.Setenv("CONFIG_NESTED_KEY_EMPTY", "")
+	t.Setenv("PREFIX_NESTED_KEY_A", "X")
+	t.Setenv("PREFIX_NESTED_KEY_B", "Y")
+	t.Setenv("CONFIG_NESTED_KEY_A", "A=")
+	t.Setenv("CONFIG_NESTED_KEY_B", "B")
+	t.Setenv("CONFIG_NESTED_KEY_EMPTY", "")
 
 	tests := []test{
 		{name: "withoutPrefix", config: envOnlyWithDefaultPrefix, expected: Example{Nested{Key: Key{
@@ -175,10 +179,8 @@ func TestLoadFromEnvVarsOnly(t *testing.T) {
 }
 
 func TestLoadDotEnv(t *testing.T) {
-	// Clear Env that may be set up by previous tests. So that .env values are not overridden
-	os.Clearenv()
 
-	dotEnvFile, err := ioutil.TempFile("", "*.env")
+	dotEnvFile, err := os.CreateTemp("", "*.env")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +261,11 @@ func TestLoadFromFileThatDoesntExist(t *testing.T) {
 				example.Nested.Key.B != test.expected.Nested.Key.B ||
 				example.Nested.Key_A != test.expected.Nested.Key_A ||
 				example.Nested.Key_X != test.expected.Nested.Key_X {
-				t.Fatalf("Loaded Values doesn't equal expected values. loaded: %v, expected: %v", example, test.expected)
+				t.Fatalf(
+					"Loaded Values doesn't equal expected values. loaded: %v, expected: %v",
+					example,
+					test.expected,
+				)
 			}
 		})
 	}
@@ -284,7 +290,7 @@ func TestLoadFromFileThatDoesntExistError(t *testing.T) {
 }
 
 func TestLoadFromFileOnly(t *testing.T) {
-	configFileYaml, err := ioutil.TempFile("", "TestLoadFromFileOnly*.yml")
+	configFileYaml, err := os.CreateTemp("", "TestLoadFromFileOnly*.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,14 +356,18 @@ nested:
 				example.Nested.Key_A.B != test.expected.Nested.Key_A.B ||
 				example.Nested.Key_X.A != test.expected.Nested.Key_X.A ||
 				example.Nested.Key_X.B != test.expected.Nested.Key_X.B {
-				t.Fatalf("Loaded Values doesn't equal expected values. loaded: %v, expected: %v", example, test.expected)
+				t.Fatalf(
+					"Loaded Values doesn't equal expected values. loaded: %v, expected: %v",
+					example,
+					test.expected,
+				)
 			}
 		})
 	}
 }
 
 func TestLoadKey(t *testing.T) {
-	configFileYaml, err := ioutil.TempFile("", "TestLoadFromFileOnly*.yml")
+	configFileYaml, err := os.CreateTemp("", "TestLoadFromFileOnly*.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -405,7 +415,11 @@ nested:
 			}
 
 			if k.A != test.expected.A || k.B != test.expected.B {
-				t.Fatalf("LoadKey Loaded Values doesn't equal expected values. loaded: %v, expected: %v", k, test.expected)
+				t.Fatalf(
+					"LoadKey Loaded Values doesn't equal expected values. loaded: %v, expected: %v",
+					k,
+					test.expected,
+				)
 			}
 		})
 	}
@@ -413,33 +427,40 @@ nested:
 
 // TODO Too long, try make it better.
 func TestOverloadConfigDirWithEnv(t *testing.T) {
-	os.Clearenv()
 
-	err := os.MkdirAll(os.TempDir()+"/conf/", 0777)
+	err := os.MkdirAll(os.TempDir()+"/conf/", 0o777)
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = os.MkdirAll(os.TempDir()+"/confOverloaded1/", 0777)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	err = os.MkdirAll(os.TempDir()+"/confOverloaded2/", 0777)
+	err = os.MkdirAll(os.TempDir()+"/confOverloaded1/", 0o777)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	configFileYaml, err := ioutil.TempFile(os.TempDir()+"/conf/", "TestOverloadConfigDirWithEnv*.yml")
+	err = os.MkdirAll(os.TempDir()+"/confOverloaded2/", 0o777)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	configFileOverloaded1, err := os.OpenFile(os.TempDir()+"/confOverloaded1/"+filepath.Base(configFileYaml.Name()), os.O_RDWR|os.O_CREATE|os.O_EXCL, 0600)
+	configFileYaml, err := os.CreateTemp(os.TempDir()+"/conf/", "TestOverloadConfigDirWithEnv*.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	configFileOverloaded2, err := os.OpenFile(os.TempDir()+"/confOverloaded2/"+filepath.Base(configFileYaml.Name()), os.O_RDWR|os.O_CREATE|os.O_EXCL, 0600)
+	configFileOverloaded1, err := os.OpenFile(
+		os.TempDir()+"/confOverloaded1/"+filepath.Base(configFileYaml.Name()),
+		os.O_RDWR|os.O_CREATE|os.O_EXCL,
+		0o600,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	configFileOverloaded2, err := os.OpenFile(
+		os.TempDir()+"/confOverloaded2/"+filepath.Base(configFileYaml.Name()),
+		os.O_RDWR|os.O_CREATE|os.O_EXCL,
+		0o600,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -475,8 +496,8 @@ nested:
         b: NN
     `)
 
-	_ = os.Setenv("CONFIG_DIR", configFileOverloaded1.Name())
-	_ = os.Setenv("APPNAME_CONFIG_DIR", configFileOverloaded2.Name())
+	t.Setenv("CONFIG_DIR", configFileOverloaded1.Name())
+	t.Setenv("APPNAME_CONFIG_DIR", configFileOverloaded2.Name())
 
 	configLoaderEnvDefault, err := configuro.NewConfig(
 		configuro.WithoutLoadFromEnvVars(),
@@ -525,14 +546,18 @@ nested:
 
 			if example.Nested.Key.A != test.expected.Nested.Key.A ||
 				example.Nested.Key.B != test.expected.Nested.Key.B {
-				t.Fatalf("Loaded Values doesn't equal expected values. loaded: %v, expected: %v", example, test.expected)
+				t.Fatalf(
+					"Loaded Values doesn't equal expected values. loaded: %v, expected: %v",
+					example,
+					test.expected,
+				)
 			}
 		})
 	}
 }
 
 func TestExpandEnvVar(t *testing.T) {
-	configFileYaml, err := ioutil.TempFile("", "TestExpandEnvVar*.yml")
+	configFileYaml, err := os.CreateTemp("", "TestExpandEnvVar*.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -542,14 +567,14 @@ func TestExpandEnvVar(t *testing.T) {
 		os.RemoveAll(configFileYaml.Name())
 	}()
 
-	_ = os.Setenv("KEY_A", "AA")
-	_ = os.Setenv("KEY_B", "B")
-	_ = os.Setenv("KEY_D", "")
-	_ = os.Setenv("OBJECT", `{"a":123, "b": "abc"}`)
-	_ = os.Setenv("NUMBER", "123456")
-	_ = os.Setenv("NUMBERLIST1", "1,2,3")
-	_ = os.Setenv("NUMBERLIST2", "[\"4\",5,6]")
-	_ = os.Setenv("INTMAP", `{"a":123, "b": "456"}`)
+	t.Setenv("KEY_A", "AA")
+	t.Setenv("KEY_B", "B")
+	t.Setenv("KEY_D", "")
+	t.Setenv("OBJECT", `{"a":123, "b": "abc"}`)
+	t.Setenv("NUMBER", "123456")
+	t.Setenv("NUMBERLIST1", "1,2,3")
+	t.Setenv("NUMBERLIST2", "[\"4\",5,6]")
+	t.Setenv("INTMAP", `{"a":123, "b": "456"}`)
 
 	// Write Config to File
 	configFileYaml.WriteString(`
@@ -621,14 +646,18 @@ nested:
 				example.Nested.IntMap["b"] != test.expected.Nested.IntMap["b"] ||
 				!equalSlice(example.Nested.NumberList1, test.expected.Nested.NumberList1) ||
 				!equalSlice(example.Nested.NumberList2, test.expected.Nested.NumberList2) {
-				t.Fatalf("Loaded Values doesn't equal expected values. loaded: %v, expected: %v", example, test.expected)
+				t.Fatalf(
+					"Loaded Values doesn't equal expected values. loaded: %v, expected: %v",
+					example,
+					test.expected,
+				)
 			}
 		})
 	}
 }
 
 func TestChangeTagName(t *testing.T) {
-	configFileYaml, err := ioutil.TempFile("", "TestChangeTagName*.yml")
+	configFileYaml, err := os.CreateTemp("", "TestChangeTagName*.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -647,7 +676,7 @@ Object:
 
 	type Object struct {
 		KeyA string `config:"key_b"`
-		KeyB string `newtag:"key_b"`
+		KeyB string `               newtag:"key_b"`
 	}
 
 	type Obj struct {
@@ -703,14 +732,18 @@ Object:
 
 			if example.Object.KeyA != test.expected.Object.KeyA ||
 				example.Object.KeyB != test.expected.Object.KeyB {
-				t.Fatalf("Loaded Values doesn't equal expected values. loaded: %v, expected: %v", example, test.expected)
+				t.Fatalf(
+					"Loaded Values doesn't equal expected values. loaded: %v, expected: %v",
+					example,
+					test.expected,
+				)
 			}
 		})
 	}
 }
 
 func TestChangeKeyDelimiter(t *testing.T) {
-	configFileYaml, err := ioutil.TempFile("", "TestChangeKeyDelimiter*.yml")
+	configFileYaml, err := os.CreateTemp("", "TestChangeKeyDelimiter*.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -798,7 +831,7 @@ Object:
 }
 
 func TestValidateByTag(t *testing.T) {
-	configFileYaml, err := ioutil.TempFile("", "TestValidateByTag*.yml")
+	configFileYaml, err := os.CreateTemp("", "TestValidateByTag*.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -838,7 +871,8 @@ nested:
 		t.Fatal("Validation with Tags was bypassed.")
 	} else {
 		_ = err.Error()
-		errx, ok := err.(*configuro.ErrValidationTag)
+		errx := &configuro.ErrValidationTag{}
+		ok := errors.As(err, &errx)
 		if !ok {
 			t.Fatal("Validation with Tags Returned Wrong Error Type.")
 		}
@@ -847,7 +881,7 @@ nested:
 }
 
 func TestValidateByTagMultiErr(t *testing.T) {
-	configFileYaml, err := ioutil.TempFile("", "TestValidateByTag*.yml")
+	configFileYaml, err := os.CreateTemp("", "TestValidateByTag*.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -886,7 +920,8 @@ nested:
 	if err == nil {
 		t.Fatal("Validation with Tags was bypassed.")
 	}
-	errsType, ok := err.(configuro.ErrValidationErrors)
+	var errsType configuro.ErrValidationErrors
+	ok := errors.As(err, &errsType)
 	if !ok {
 		t.Fatal("Validation with Tags didn't return ErrValidationErrors when multi error happen.")
 	}
@@ -894,7 +929,8 @@ nested:
 	Errs := errsType.Errors()
 
 	for _, err := range Errs {
-		_, ok := err.(*configuro.ErrValidationTag)
+		errValidationTag := &configuro.ErrValidationTag{}
+		ok := errors.As(err, &errValidationTag)
 		if !ok {
 			t.Fatal("Validation with Tags Returned Wrong Error Type.")
 		}
@@ -904,7 +940,7 @@ nested:
 }
 
 func TestValidateByInterface(t *testing.T) {
-	configFileYaml, err := ioutil.TempFile("", "TestValidateByInterface*.yml")
+	configFileYaml, err := os.CreateTemp("", "TestValidateByInterface*.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -946,7 +982,8 @@ nested:
 		t.Fatal("Validation using validator interface was bypassed.")
 	} else {
 		for _, err := range Errs {
-			errx, ok := err.(*configuro.ErrValidationFunc)
+			errx := &configuro.ErrValidationFunc{}
+			ok := errors.As(err, &errx)
 			if !ok {
 				t.Fatal("Validation using validator interface Returned Wrong Error Type.")
 			}
@@ -958,7 +995,7 @@ nested:
 }
 
 func TestValidateMaps(t *testing.T) {
-	configFileYaml, err := ioutil.TempFile("", "TestValidateMaps*.yml")
+	configFileYaml, err := os.CreateTemp("", "TestValidateMaps*.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1002,7 +1039,8 @@ nested:
 		t.Fatal("Validation using validator interface was bypassed.")
 	} else {
 		for _, err := range Errs {
-			_, ok := err.(*configuro.ErrValidationFunc)
+			errValidationFunc := &configuro.ErrValidationFunc{}
+			ok := errors.As(err, &errValidationFunc)
 			if !ok {
 				t.Fatal("Validation using validator interface Returned Wrong Error Type.")
 			}
@@ -1011,7 +1049,7 @@ nested:
 }
 
 func TestValidateSlices(t *testing.T) {
-	configFileYaml, err := ioutil.TempFile("", "TestValidateSlices*.yml")
+	configFileYaml, err := os.CreateTemp("", "TestValidateSlices*.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1054,7 +1092,8 @@ nested:
 		t.Fatal("Validation using validator interface was bypassed.")
 	} else {
 		for _, err := range Errs {
-			_, ok := err.(*configuro.ErrValidationFunc)
+			errValidationFunc := &configuro.ErrValidationFunc{}
+			ok := errors.As(err, &errValidationFunc)
 			if !ok {
 				t.Fatal("Validation using validator interface Returned Wrong Error Type.")
 			}

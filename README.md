@@ -6,29 +6,22 @@
 <h3 align="center">Opinionated configuration loading framework for Containerized and <a href="https://12factor.net/config">12-Factor</a> compliant applications.</h3>
 <h6 align="center">Read configurations from Environment Variables, and/or Configuration Files. With support to Environment Variables Expanding and Validation Methods.</h4>
 <p align="center">
-   <a href="https://github.com/avelino/awesome-go#configuration">
-      <img src="https://awesome.re/mentioned-badge.svg" alt="Mentioned in Awesome Go">
+   <a href="https://pkg.go.dev/github.com/novisto/configuro">
+      <img src="https://pkg.go.dev/badge/github.com/novisto/configuro.svg" alt="Go Reference">
    </a>
-   <a href="http://godoc.org/github.com/sherifabdlnaby/configuro">
-      <img src="https://godoc.org/github.com/sherifabdlnaby/configuro?status.svg" alt="Go Doc">
+   <a href="https://github.com/novisto/configuro/actions/workflows/ci.yml">
+      <img src="https://github.com/novisto/configuro/actions/workflows/ci.yml/badge.svg" alt="CI">
    </a>
-   <a>
-      <img src="https://img.shields.io/github/v/tag/sherifabdlnaby/configuro?label=release&amp;sort=semver">
-    </a>
-   <a>
-      <img src="https://img.shields.io/badge/Go-%3E=v1.11-blue?style=flat&logo=go" alt="Go Version">
-   </a>
-    <a>
-      <img src="https://github.com/sherifabdlnaby/configuro/workflows/Build/badge.svg">
-    </a>
-    <a href='https://coveralls.io/github/sherifabdlnaby/configuro'><img src='https://img.shields.io/coveralls/github/sherifabdlnaby/configuro?logo=codecov&logoColor=white' alt='Coverage Status' /></a>
-   <a href="https://goreportcard.com/report/github.com/sherifabdlnaby/configuro">
-      <img src="https://goreportcard.com/badge/github.com/sherifabdlnaby/configuro" alt="Go Report">
-   </a>
-   <a href="https://raw.githubusercontent.com/sherifabdlnaby/configuro/blob/master/LICENSE">
-      <img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="GitHub license">
+   <a href="https://github.com/novisto/configuro/blob/master/LICENSE">
+      <img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License">
    </a>
 </p>
+
+> **This is a permanent hard fork.**
+>
+> `novisto/configuro` diverged from [`sherifabdlnaby/configuro`](https://github.com/sherifabdlnaby/configuro) and is maintained independently. Upstream `master` has had no commits since September 2022 and its last release is v0.0.3; the two open PRs from 2026 were closed unmerged by the maintainer.
+>
+> We have since migrated to `go-viper/mapstructure/v2` and current viper, and changed environment variable handling in ways upstream does not have. **Do not attempt to sync with upstream.** The module path differs and the histories no longer reconcile. Fixes made here are not sent upstream.
 
 # Introduction
 
@@ -48,8 +41,8 @@ The method defined by Configuro allow you to implement [12-Factor's Config](http
 - Which *Configuro* will `Load()` the read configuration into.
 
 ### 2. Setting Configuration by **Environment Variables**.
-- Value for key `database.password` can be set by setting `CONFIG_DATABASE_PASSWORD`. (`CONFIG_` default prefix can be changed)
-- If the key itself contains `_` then replace with `__` in the Environment Variable.
+- Value for key `database.password` can be set by setting `CONFIG_DATABASE__PASSWORD`. (`CONFIG_` default prefix can be changed)
+- `__` separates nesting levels; a single `_` is a literal underscore in the key. See [Environment variable names](#environment-variable-names).
 - You can express **Maps** and **Lists** in Environment Variables by JSON encoding them. (e.g `CONFIG: {"a":123, "b": "abc"}`)
 - You can provide a `.env` file to load environment variables that are not set by the OS.
 
@@ -59,7 +52,7 @@ The method defined by Configuro allow you to implement [12-Factor's Config](http
 
 ### 4. Support Environment Variables Expanding.
 - Configuration Values can have ${ENV|default} expression that will be expanded at loading time.
-- Example `host: www.example.com:%{PORT|3306}` with `3306` being the default value if env ${PORT} is not set).
+- Example `host: www.example.com:${PORT|3306}` with `3306` being the default value if env ${PORT} is not set).
 
 ### 5. Validate Loaded Values
 - Configuro can validate structs recursively using [Validation Tags](https://godoc.org/github.com/go-playground/validator).
@@ -73,10 +66,10 @@ The method defined by Configuro allow you to implement [12-Factor's Config](http
 
 # Install
 ``` bash
-go get github.com/sherifabdlnaby/configuro
+go get github.com/novisto/configuro
 ```
 ``` go
-import "github.com/sherifabdlnaby/configuro"
+import "github.com/novisto/configuro"
 ```
 
 # Usage
@@ -120,11 +113,39 @@ type Config struct {
 ### 3. Loading from Environment Variables
 
 - Values found in Environment Variables take precedence over values found in config file.
-- The key `database.host` can be expressed in environment variables as `CONFIG_DATABASE_HOST`.
-- If the key itself contains `_`  then replace them with `__` in the Environment Variable.
+- The key `database.host` can be expressed in environment variables as `CONFIG_DATABASE__HOST`.
+- `__` separates nesting levels; a single `_` is a literal underscore in the key. See [Environment variable names](#environment-variable-names).
 - `CONFIG_` prefix can be configured.
 - You can express **Maps** and **Lists** in Environment Variables by JSON encoding them. (e.g `CONFIG: {"a":123, "b": "abc"}`)
 - You can provide a `.env` file to load environment variables that are not set by the OS. (notice that .env is loaded globally in the application scope)
+
+#### Environment variable names
+
+After the prefix, the variable name maps to a config key like this:
+
+| In the env var name | Means |
+|---|---|
+| `__` (double underscore) | a nesting level, the `.` in a config key |
+| `_` (single underscore) | a literal underscore in the key's own name |
+
+Config keys are conventionally snake_case, so literal underscores are the common case and get the shorter spelling.
+
+| Config key | Environment variable |
+|---|---|
+| `port` | `CONFIG_PORT` |
+| `database.host` | `CONFIG_DATABASE__HOST` |
+| `database.max_connections` | `CONFIG_DATABASE__MAX_CONNECTIONS` |
+| `deutschebank.sftp.known_hosts_path` | `CONFIG_DEUTSCHEBANK__SFTP__KNOWN_HOSTS_PATH` |
+
+##### Deprecated: the inverted scheme
+
+Before v1.1.0 the mapping was the other way round, `_` was the nesting separator and `__` escaped a literal underscore, so the last example was `CONFIG_DEUTSCHEBANK_SFTP__KNOWN__HOSTS__PATH`.
+
+Both spellings are still accepted, so existing variables keep working. A name that only resolves under the old scheme logs a deprecation warning naming its replacement; route those wherever you like with `configuro.WithDeprecationHandler(func(string))`, which defaults to `slog.Warn`. Support for the old scheme is removed in v2.0.0.
+
+A name that resolves to two *different* real fields under the two schemes is rejected at load time rather than silently binding one of them.
+
+> **Why this matters:** a misspelled name binds a key that does not exist, and the field is then left at its zero value **silently**. If a setting is unexpectedly empty, check this mapping first.
 
 The above settings can be changed upon constructing the configuro object via passing these options.
 ```go
@@ -156,7 +177,7 @@ The above settings can be changed upon constructing the configuro object via pas
 ```
 config:
     database:
-        host: xyz:${PORT:3306}
+        host: xyz:${PORT|3306}
         username: admin
         password: ${PASSWORD}
 ```
@@ -197,13 +218,16 @@ The above settings can be changed upon constructing the configuro object via pas
 
 # Built on top of
 - [spf13/viper](https://github.com/spf13/viper)
-- [mitchellh/mapstructure](github.com/mitchellh/mapstructure)
+- [go-viper/mapstructure](https://github.com/go-viper/mapstructure)
 - [go-playground/validator](https://github.com/go-playground/validator)
 - [joho/godotenv](https://github.com/joho/godotenv)
 
 # License
-[MIT License](https://raw.githubusercontent.com/sherifabdlnaby/configuro/master/LICENSE)
-Copyright (c) 2020 Sherif Abdel-Naby
+[MIT License](https://github.com/novisto/configuro/blob/master/LICENSE)
+
+Copyright (c) 2020 Sherif Abdel-Naby (original work)
+
+Modifications copyright (c) 2025-2026 Novisto Inc.
 
 # Contribution
 

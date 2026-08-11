@@ -1,10 +1,11 @@
 package configuro
 
 import (
+	"errors"
 	"reflect"
 
+	"github.com/go-playground/validator/v10"
 	"go.uber.org/multierr"
-	"gopkg.in/go-playground/validator.v9"
 )
 
 // Validatable Any Type that Implements this interface will have its WithValidateByTags() function called when validating config.
@@ -40,7 +41,8 @@ func (c *Config) validateTags(configStruct interface{}) error {
 	// validate tags
 	err := c.validator.Struct(configStruct)
 	if err != nil {
-		errorLists, ok := err.(validator.ValidationErrors)
+		var errorLists validator.ValidationErrors
+		ok := errors.As(err, &errorLists)
 		if ok {
 			for _, tagErr := range errorLists {
 				// Add translated Tag error.

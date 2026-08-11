@@ -1,6 +1,7 @@
 package configuro_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -122,14 +123,17 @@ func TestNestedEnvVarWithMultiLineValueIsBoundInFull(t *testing.T) {
 	loaded := loadEnvOnly(t)
 
 	if loaded.Sftp.KnownHostsPath != hosts {
-		t.Errorf("expected sftp.known_hosts_path to be bound in full\n got: %q\nwant: %q", loaded.Sftp.KnownHostsPath, hosts)
+		t.Errorf(
+			"expected sftp.known_hosts_path to be bound in full\n got: %q\nwant: %q",
+			loaded.Sftp.KnownHostsPath,
+			hosts,
+		)
 	}
 }
 
-// The AutomaticEnv path resolves keys that viper already knows from the config file. It transforms
-// only the key via SetEnvKeyReplacer and reads the value with os.LookupEnv, so unlike the binding
-// path it was never value-dependent. This guards that property.
-func TestAutomaticEnvOverridesConfigFileWithMultiLineValue(t *testing.T) {
+// Env vars override config file values, including multi-line ones. This used to rely on viper's
+// AutomaticEnv; it now goes through the explicit bindings, so this guards the replacement path.
+func TestEnvVarOverridesConfigFileWithMultiLineValue(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yml")
 	if err := os.WriteFile(path, []byte("blob: \"from-file\"\n"), 0o600); err != nil {
@@ -156,5 +160,152 @@ func TestAutomaticEnvOverridesConfigFileWithMultiLineValue(t *testing.T) {
 
 	if loaded.Blob != value {
 		t.Errorf("expected env to override config file with full value\n got: %q\nwant: %q", loaded.Blob, value)
+	}
+}
+
+// Ported from upstream PR sherifabdlnaby/configuro#8: the default-value character class
+// excluded "/", so a path or URL default failed to match and was left unexpanded.
+func TestExpandEnvVarDefaultCanContainSlash(t *testing.T) {
+	type expandConfig struct {
+		Path string `config:"path"`
+		URL  string `config:"url"`
+		Port string `config:"port"`
+	}
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yml")
+	body := "path: \"${UNSET_PATH_VAR|/etc/app/config.yml}\"\n" +
+		"url: \"${UNSET_URL_VAR|http://localhost/health}\"\n" +
+		"port: \"${UNSET_PORT_VAR|8080}\"\n"
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatalf("failed to write config file: %v", err)
+	}
+
+	config, err := configuro.NewConfig(
+		configuro.WithoutLoadFromEnvVars(),
+		configuro.WithoutLoadDotEnv(),
+		configuro.WithoutEnvConfigPathOverload(),
+		configuro.WithLoadFromConfigFile(path, true),
+		configuro.WithExpandEnvVars(),
+	)
+	if err != nil {
+		t.Fatalf("failed to build config: %v", err)
+	}
+
+	var loaded expandConfig
+	if err := config.Load(&loaded); err != nil {
+		t.Fatalf("failed to load config: %v", err)
+	}
+
+	if loaded.Path != "/etc/app/config.yml" {
+		t.Errorf("expected path default to expand, got %q", loaded.Path)
+	}
+	if loaded.URL != "http://localhost/health" {
+		t.Errorf("expected url default to expand, got %q", loaded.URL)
+	}
+	if loaded.Port != "8080" {
+		t.Errorf("expected port default to expand, got %q", loaded.Port)
+	}
+}
+
+// The map and struct decode hooks returned []string{} for an empty value, which is the wrong
+// shape for their targets. They now return an empty map. mapstructure tolerated both and leaves
+// a zero-entry target nil either way, so this pins the observable behaviour: an empty value
+// decodes without error and yields empty results rather than a type error.
+func TestEmptyEnvValueDecodesToEmptyMapAndZeroStruct(t *testing.T) {
+	type inner struct {
+		A int    `config:"a"`
+		B string `config:"b"`
+	}
+	type cfg struct {
+		IntMap map[string]int `config:"intmap"`
+		Obj    inner          `config:"obj"`
+		List   []int          `config:"list"`
+	}
+
+	t.Setenv("APP_INTMAP", "")
+	t.Setenv("APP_OBJ", "")
+	t.Setenv("APP_LIST", "")
+
+	config, err := configuro.NewConfig(
+		configuro.WithLoadFromEnvVars("APP"),
+		configuro.WithoutLoadDotEnv(),
+		configuro.WithoutEnvConfigPathOverload(),
+		configuro.WithoutLoadFromConfigFile(),
+	)
+	if err != nil {
+		t.Fatalf("failed to build config: %v", err)
+	}
+
+	var loaded cfg
+	if err := config.Load(&loaded); err != nil {
+		t.Fatalf("failed to load config: %v", err)
+	}
+
+	if len(loaded.IntMap) != 0 {
+		t.Errorf("expected an empty map, got %v", loaded.IntMap)
+	}
+	if loaded.Obj != (inner{}) {
+		t.Errorf("expected a zero struct, got %+v", loaded.Obj)
+	}
+	if len(loaded.List) != 0 {
+		t.Errorf("expected an empty slice, got %v", loaded.List)
+	}
+}
+
+// A missing config file is optional when ErrIfFileNotFound is false, but any other read failure
+// is fatal either way. Keying the check off PathError.Op == "open" meant an unreadable file was
+// swallowed and Load returned an empty config with a nil error.
+func TestUnreadableConfigFileIsAlwaysAnError(t *testing.T) {
+	for _, errIfNotFound := range []bool{true, false} {
+		t.Run(fmt.Sprintf("errIfFileNotFound=%v", errIfNotFound), func(t *testing.T) {
+			// a directory standing where the file should be: readable path, unreadable content
+			path := filepath.Join(t.TempDir(), "config.yml")
+			if err := os.Mkdir(path, 0o755); err != nil {
+				t.Fatalf("failed to create directory: %v", err)
+			}
+
+			config, err := configuro.NewConfig(
+				configuro.WithoutLoadFromEnvVars(),
+				configuro.WithoutLoadDotEnv(),
+				configuro.WithoutEnvConfigPathOverload(),
+				configuro.WithLoadFromConfigFile(path, errIfNotFound),
+			)
+			if err != nil {
+				t.Fatalf("failed to build config: %v", err)
+			}
+
+			var loaded envOnlyConfig
+			if err := config.Load(&loaded); err == nil {
+				t.Error("expected an error for an unreadable config file, got nil")
+			}
+		})
+	}
+}
+
+func TestMissingConfigFileRespectsErrIfFileNotFound(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "absent.yml")
+
+	for _, errIfNotFound := range []bool{true, false} {
+		t.Run(fmt.Sprintf("errIfFileNotFound=%v", errIfNotFound), func(t *testing.T) {
+			config, err := configuro.NewConfig(
+				configuro.WithoutLoadFromEnvVars(),
+				configuro.WithoutLoadDotEnv(),
+				configuro.WithoutEnvConfigPathOverload(),
+				configuro.WithLoadFromConfigFile(path, errIfNotFound),
+			)
+			if err != nil {
+				t.Fatalf("failed to build config: %v", err)
+			}
+
+			var loaded envOnlyConfig
+			err = config.Load(&loaded)
+			if errIfNotFound && err == nil {
+				t.Error("expected an error for a missing config file, got nil")
+			}
+			if !errIfNotFound && err != nil {
+				t.Errorf("expected a missing config file to be tolerated, got %v", err)
+			}
+		})
 	}
 }

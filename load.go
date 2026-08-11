@@ -2,7 +2,9 @@ package configuro
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"reflect"
 	"regexp"
@@ -34,13 +36,17 @@ func (c *Config) loadInternal(key string, configStruct interface{}) error {
 	if c.configFileLoad {
 		err := c.viper.ReadInConfig()
 		if err != nil {
-			pathErr, ok := err.(*os.PathError)
-			if !ok {
-				return fmt.Errorf("error reading config data: %v", err)
+			// Only a genuinely absent file is optional. Any other failure -- unreadable,
+			// corrupt, or a directory standing where the file should be -- is fatal whatever
+			// configFileErrIfNotFound says, because continuing hands back an empty config the
+			// caller never asked for. Keying off PathError.Op == "open" missed those.
+			var notFound viper.ConfigFileNotFoundError
+			if !errors.Is(err, fs.ErrNotExist) && !errors.As(err, &notFound) {
+				return fmt.Errorf("error reading config data: %w", err)
 			}
 
-			if c.configFileErrIfNotFound && pathErr.Op == "open" {
-				return fmt.Errorf("error config file not found. err: %v", err)
+			if c.configFileErrIfNotFound {
+				return fmt.Errorf("error config file not found. err: %w", err)
 			}
 		}
 	}
@@ -54,7 +60,7 @@ func (c *Config) loadInternal(key string, configStruct interface{}) error {
 	}
 
 	if err != nil {
-		return fmt.Errorf("error unmarshalling config: %v", err)
+		return fmt.Errorf("error unmarshalling config: %w", err)
 	}
 
 	if c.envLoad {
@@ -154,7 +160,10 @@ func (c *Config) reportEnvSchemeUsage(key string, md *mapstructure.Metadata) err
 		case legacyMatched && newMatched:
 			errs = multierr.Append(errs, fmt.Errorf(
 				"env var %q is ambiguous: it resolves to both %q (deprecated scheme) and %q (current scheme); rename the setting or the env var",
-				binding.name, binding.legacyKey, binding.newKey))
+				binding.name,
+				binding.legacyKey,
+				binding.newKey,
+			))
 		case legacyMatched:
 			c.deprecationHandler(fmt.Sprintf(
 				"env var %q uses the deprecated underscore-escaping scheme for config key %q; rename it to %q",
@@ -192,7 +201,10 @@ func stringJSONArrayToSlice() func(f reflect.Type, t reflect.Type, data interfac
 			return data, nil
 		}
 
-		raw := data.(string)
+		raw, isString := data.(string)
+		if !isString {
+			return data, nil
+		}
 		if raw == "" {
 			return []string{}, nil
 		}
@@ -202,16 +214,7 @@ func stringJSONArrayToSlice() func(f reflect.Type, t reflect.Type, data interfac
 			jsonArray := make([]interface{}, 0)
 			err := json.Unmarshal([]byte(raw), &jsonArray)
 			if err != nil {
-				// Try comma separated format too
-				if f.Kind() != reflect.String || t.Kind() != reflect.Slice {
-					return data, nil
-				}
-
-				raw := data.(string)
-				if raw == "" {
-					return []string{}, nil
-				}
-
+				// Not JSON, so fall back to a comma separated list.
 				ret = strings.Split(raw, ",")
 			} else {
 				ret = jsonArray
@@ -232,9 +235,12 @@ func stringJSONObjToMap() func(f reflect.Type, t reflect.Type, data interface{})
 			return data, nil
 		}
 
-		raw := data.(string)
+		raw, isString := data.(string)
+		if !isString {
+			return data, nil
+		}
 		if raw == "" {
-			return []string{}, nil
+			return map[string]interface{}{}, nil
 		}
 
 		var ret interface{}
@@ -259,9 +265,12 @@ func stringJSONObjToStruct() func(f reflect.Type, t reflect.Type, data interface
 			return data, nil
 		}
 
-		raw := data.(string)
+		raw, isString := data.(string)
+		if !isString {
+			return data, nil
+		}
 		if raw == "" {
-			return []string{}, nil
+			return map[string]interface{}{}, nil
 		}
 
 		var ret interface{}
@@ -275,7 +284,9 @@ func stringJSONObjToStruct() func(f reflect.Type, t reflect.Type, data interface
 }
 
 func expandEnvVariablesWithDefaults() func(f reflect.Type, t reflect.Type, data interface{}) (interface{}, error) {
-	configWithEnvExpand := regexp.MustCompile(`(\${([\w@.]+)(\|([\w@.:,]+)?)?})`)
+	// "/" is in the default-value class so paths and simple URLs work as defaults. Note the
+	// class is still restrictive: "?" and "&" are absent, so query-string URLs do not expand.
+	configWithEnvExpand := regexp.MustCompile(`(\${([\w@.]+)(\|([\w@./:,]+)?)?})`)
 	exactMatchEnvExpand := regexp.MustCompile(`^` + configWithEnvExpand.String() + `$`)
 	return func(
 		f reflect.Type,
@@ -286,7 +297,10 @@ func expandEnvVariablesWithDefaults() func(f reflect.Type, t reflect.Type, data 
 			return data, nil
 		}
 
-		raw := data.(string)
+		raw, isString := data.(string)
+		if !isString {
+			return data, nil
+		}
 		ret := configWithEnvExpand.ReplaceAllStringFunc(raw, func(s string) string {
 			matches := exactMatchEnvExpand.FindAllStringSubmatch(s, -1)
 			if matches == nil {
