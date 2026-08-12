@@ -36,12 +36,21 @@ func (c *Config) loadInternal(key string, configStruct interface{}) error {
 	if c.configFileLoad {
 		err := c.viper.ReadInConfig()
 		if err != nil {
-			// Only a genuinely absent file is optional. Any other failure -- unreadable,
-			// corrupt, or a directory standing where the file should be -- is fatal whatever
-			// configFileErrIfNotFound says, because continuing hands back an empty config the
-			// caller never asked for. Keying off PathError.Op == "open" missed those.
+			// A caller passing configFileErrIfNotFound=false is saying the file is optional, so
+			// any failure to open it is tolerated, not just os.ErrNotExist. Containers running
+			// as a non-root user surface an absent file as EACCES rather than ENOENT when the
+			// parent directory is not traversable, and treating that as fatal crash-loops every
+			// service that ships without a config file and configures purely from the
+			// environment.
+			//
+			// A failure that is not about opening the file means it was read and could not be
+			// parsed. That is always fatal: the file exists, it is wrong, and continuing would
+			// silently ignore it.
+			var pathErr *fs.PathError
 			var notFound viper.ConfigFileNotFoundError
-			if !errors.Is(err, fs.ErrNotExist) && !errors.As(err, &notFound) {
+			openFailed := errors.As(err, &pathErr) || errors.As(err, &notFound)
+
+			if !openFailed {
 				return fmt.Errorf("error reading config data: %w", err)
 			}
 
