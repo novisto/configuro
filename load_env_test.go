@@ -253,34 +253,97 @@ func TestEmptyEnvValueDecodesToEmptyMapAndZeroStruct(t *testing.T) {
 	}
 }
 
-// A missing config file is optional when ErrIfFileNotFound is false, but any other read failure
-// is fatal either way. Keying the check off PathError.Op == "open" meant an unreadable file was
-// swallowed and Load returned an empty config with a nil error.
-func TestUnreadableConfigFileIsAlwaysAnError(t *testing.T) {
+// An optional config file means "carry on if it cannot be opened", not merely "carry on if it is
+// absent". Containers running as a non-root user surface an absent file as EACCES rather than
+// ENOENT when the parent directory is not traversable, so treating anything other than
+// os.ErrNotExist as fatal crash-looped every service that ships without a config file.
+func TestUnopenableConfigFileFollowsErrIfFileNotFound(t *testing.T) {
 	for _, errIfNotFound := range []bool{true, false} {
 		t.Run(fmt.Sprintf("errIfFileNotFound=%v", errIfNotFound), func(t *testing.T) {
-			// a directory standing where the file should be: readable path, unreadable content
+			// a directory standing where the file should be: openable path, unreadable content
 			path := filepath.Join(t.TempDir(), "config.yml")
 			if err := os.Mkdir(path, 0o755); err != nil {
 				t.Fatalf("failed to create directory: %v", err)
 			}
 
-			config, err := configuro.NewConfig(
-				configuro.WithoutLoadFromEnvVars(),
-				configuro.WithoutLoadDotEnv(),
-				configuro.WithoutEnvConfigPathOverload(),
-				configuro.WithLoadFromConfigFile(path, errIfNotFound),
-			)
-			if err != nil {
-				t.Fatalf("failed to build config: %v", err)
-			}
+			err := loadWithConfigFile(t, path, errIfNotFound)
 
-			var loaded envOnlyConfig
-			if err := config.Load(&loaded); err == nil {
-				t.Error("expected an error for an unreadable config file, got nil")
+			if errIfNotFound && err == nil {
+				t.Error("expected a required but unreadable config file to be an error, got nil")
+			}
+			if !errIfNotFound && err != nil {
+				t.Errorf("expected an optional unreadable config file to be tolerated, got %v", err)
 			}
 		})
 	}
+}
+
+func TestPermissionDeniedConfigFileFollowsErrIfFileNotFound(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("running as root, which bypasses the permission bits this test relies on")
+	}
+
+	for _, errIfNotFound := range []bool{true, false} {
+		t.Run(fmt.Sprintf("errIfFileNotFound=%v", errIfNotFound), func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "cfg")
+			if err := os.Mkdir(dir, 0o755); err != nil {
+				t.Fatalf("failed to create directory: %v", err)
+			}
+			path := filepath.Join(dir, "config.yml")
+			if err := os.WriteFile(path, []byte("blob: \"from-file\"\n"), 0o600); err != nil {
+				t.Fatalf("failed to write config file: %v", err)
+			}
+			// make the parent untraversable, which is what produces EACCES in a non-root container
+			if err := os.Chmod(dir, 0o000); err != nil {
+				t.Fatalf("failed to chmod: %v", err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+
+			err := loadWithConfigFile(t, path, errIfNotFound)
+
+			if errIfNotFound && err == nil {
+				t.Error("expected a required but unopenable config file to be an error, got nil")
+			}
+			if !errIfNotFound && err != nil {
+				t.Errorf("expected an optional unopenable config file to be tolerated, got %v", err)
+			}
+		})
+	}
+}
+
+// A file that was read but cannot be parsed is always fatal, whatever ErrIfFileNotFound says:
+// the file exists and is wrong, so continuing would silently ignore it.
+func TestMalformedConfigFileIsAlwaysAnError(t *testing.T) {
+	for _, errIfNotFound := range []bool{true, false} {
+		t.Run(fmt.Sprintf("errIfFileNotFound=%v", errIfNotFound), func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.yml")
+			if err := os.WriteFile(path, []byte("blob: \"unterminated\n  nested: [1, 2\n"), 0o600); err != nil {
+				t.Fatalf("failed to write config file: %v", err)
+			}
+
+			if err := loadWithConfigFile(t, path, errIfNotFound); err == nil {
+				t.Error("expected a malformed config file to be an error, got nil")
+			}
+		})
+	}
+}
+
+func loadWithConfigFile(t *testing.T, path string, errIfNotFound bool) error {
+	t.Helper()
+
+	config, err := configuro.NewConfig(
+		configuro.WithoutLoadFromEnvVars(),
+		configuro.WithoutLoadDotEnv(),
+		configuro.WithoutEnvConfigPathOverload(),
+		configuro.WithLoadFromConfigFile(path, errIfNotFound),
+	)
+	if err != nil {
+		t.Fatalf("failed to build config: %v", err)
+	}
+
+	var loaded envOnlyConfig
+
+	return config.Load(&loaded)
 }
 
 func TestMissingConfigFileRespectsErrIfFileNotFound(t *testing.T) {

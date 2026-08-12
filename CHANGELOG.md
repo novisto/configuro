@@ -6,6 +6,12 @@ Versions v1.0.0 and later are Novisto fork releases and do not correspond to any
 
 ## [Unreleased]
 
+## [1.1.1]
+
+### Fixed
+
+- **A config file marked optional is once again tolerated when it cannot be opened, not only when it is absent.** v1.1.0 narrowed the check to `os.ErrNotExist`, but a container running as a non-root user surfaces an absent file as `EACCES` rather than `ENOENT` when the parent directory is not traversable. Every service that ships without a config file and configures purely from the environment therefore crash-looped on startup with `error reading config data: open ...: permission denied`. Any failure to open the file now honours `ErrIfFileNotFound` as it did before v1.1.0, while a file that was read and could not be parsed stays fatal regardless.
+
 ## [1.1.0]
 
 ### Added
@@ -42,7 +48,8 @@ Versions v1.0.0 and later are Novisto fork releases and do not correspond to any
 - Dependency updates; Go 1.24.
 - Fixed environment variable discovery for base64 values containing `=` by making the key capture non-greedy.
 
-[Unreleased]: https://github.com/novisto/configuro/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/novisto/configuro/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/novisto/configuro/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/novisto/configuro/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/novisto/configuro/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/novisto/configuro/releases/tag/v1.0.0
