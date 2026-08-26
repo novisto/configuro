@@ -135,3 +135,33 @@ func TestSingleWordKeyIsNotFlaggedAsLegacy(t *testing.T) {
 		t.Errorf("expected single-word key to bind, got: %q", loaded.Simple)
 	}
 }
+
+// The README documents this exact rejection message. It drifted once already: the documented
+// legacy spelling named no real field, so it bound nothing silently -- an instance of the very
+// failure the section is warning about. Pin the message so the docs cannot drift again.
+func TestLegacyRejectionMessageMatchesDocumentedExample(t *testing.T) {
+	t.Setenv("CONFIG_VENDOR_SFTP_KNOWN__HOSTS__PATH", "value")
+
+	config, err := configuro.NewConfig(
+		configuro.WithLoadFromEnvVars("CONFIG"),
+		configuro.WithoutLoadDotEnv(),
+		configuro.WithoutEnvConfigPathOverload(),
+		configuro.WithoutLoadFromConfigFile(),
+	)
+	if err != nil {
+		t.Fatalf("failed to build config: %v", err)
+	}
+
+	var loaded esConfig
+	err = config.Load(&loaded)
+	if err == nil {
+		t.Fatal("expected the documented legacy spelling to be rejected, got nil")
+	}
+
+	want := `env var "CONFIG_VENDOR_SFTP_KNOWN__HOSTS__PATH" uses the underscore-escaping scheme ` +
+		`removed in v2; it names config key "vendor.sftp.known_hosts_path", so rename it to ` +
+		`"CONFIG_VENDOR__SFTP__KNOWN_HOSTS_PATH"`
+	if err.Error() != want {
+		t.Errorf("rejection message drifted from the README example\n got: %s\nwant: %s", err.Error(), want)
+	}
+}

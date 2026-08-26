@@ -139,12 +139,12 @@ Config keys are conventionally snake_case, so literal underscores are the common
 
 ##### Removed in v2: the inverted scheme
 
-Before v1.1.0 the mapping was the other way round, `_` was the nesting separator and `__` escaped a literal underscore, so the last example was `CONFIG_VENDOR_SFTP__KNOWN__HOSTS__PATH`.
+Before v1.1.0 the mapping was the other way round, `_` was the nesting separator and `__` escaped a literal underscore, so the last example was `CONFIG_VENDOR_SFTP_KNOWN__HOSTS__PATH` — the separators between `VENDOR`, `SFTP` and `KNOWN` are single, and only the literal underscores inside `known_hosts_path` are doubled.
 
 v1.1.x accepted both spellings and warned about the old one. **v2 rejects it.** A name that resolves only under the old scheme fails the load with an error naming its replacement:
 
 ```text
-env var "CONFIG_VENDOR_SFTP__KNOWN__HOSTS__PATH" uses the underscore-escaping scheme removed
+env var "CONFIG_VENDOR_SFTP_KNOWN__HOSTS__PATH" uses the underscore-escaping scheme removed
 in v2; it names config key "vendor.sftp.known_hosts_path", so rename it to
 "CONFIG_VENDOR__SFTP__KNOWN_HOSTS_PATH"
 ```
