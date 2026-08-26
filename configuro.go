@@ -3,7 +3,6 @@ package configuro
 import (
 	"errors"
 	"fmt"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -36,7 +35,6 @@ type Config struct {
 	validateTag                string
 	tag                        string
 	keyDelimiter               string
-	deprecationHandler         func(string)
 	envBindings                []envBinding
 	viper                      *viper.Viper
 	validator                  *validator.Validate
@@ -85,7 +83,6 @@ func DefaultOptions() []ConfigOptions {
 		WithValidateByFunc(false, true),
 		Tag("config", "validate"),
 		KeyDelimiter("."),
-		WithDeprecationHandler(func(msg string) { slog.Warn(msg) }),
 	}
 }
 
@@ -131,7 +128,9 @@ type ConfigOptions func(*Config) error
 
 // WithLoadFromEnvVars Load Configuration from Environment Variables if they're set.
 //   - Require Environment Variables to prefixed with the set prefix (All CAPS)
-//   - For Nested fields replace `.` with `_` and if key itself has any `_` replace it with `__` (e.g `config.host` to be `CONFIG_HOST`)
+//   - `__` separates nesting levels and `_` is a literal underscore in a key's own name, so with
+//     prefix `APP`: `host` is `APP_HOST`, `db.host` is `APP_DB__HOST`, and `db.conn_str` is
+//     `APP_DB__CONN_STR`
 //   - Arrays can be declared in environment variables using
 //     1. comma separated list.
 //     2. json encoded array in a string.
@@ -277,20 +276,6 @@ func Tag(structTag, validateTag string) ConfigOptions {
 	return func(h *Config) error {
 		h.tag = structTag
 		h.validateTag = validateTag
-		return nil
-	}
-}
-
-// WithDeprecationHandler sets the callback used to report an environment variable that resolved
-// through the deprecated underscore-escaping scheme. Defaults to slog.Warn.
-func WithDeprecationHandler(handler func(string)) ConfigOptions {
-	return func(h *Config) error {
-		if handler == nil {
-			return errors.New("deprecation handler must not be nil")
-		}
-
-		h.deprecationHandler = handler
-
 		return nil
 	}
 }

@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/novisto/configuro"
+	"github.com/novisto/configuro/v2"
 )
 
 // Config Is our main Application Config Struct.

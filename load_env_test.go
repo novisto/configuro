@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/novisto/configuro"
+	"github.com/novisto/configuro/v2"
 )
 
 type envOnlyNested struct {
@@ -44,7 +44,7 @@ func loadEnvOnly(t *testing.T) envOnlyConfig {
 
 func TestEnvVarWithMultiLineValueIsBoundInFull(t *testing.T) {
 	pem := "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\nAAAABG5vbmUAAAAEbm9uZQ==\n-----END OPENSSH PRIVATE KEY-----"
-	t.Setenv("APP_PRIVATE__KEY", pem)
+	t.Setenv("APP_PRIVATE_KEY", pem)
 
 	loaded := loadEnvOnly(t)
 
@@ -118,7 +118,7 @@ func TestEnvVarWithEmptyValueDoesNotOverrideConfigFile(t *testing.T) {
 
 func TestNestedEnvVarWithMultiLineValueIsBoundInFull(t *testing.T) {
 	hosts := "host1.example.com ssh-ed25519 AAAA\nhost2.example.com ssh-ed25519 BBBB"
-	t.Setenv("APP_SFTP_KNOWN__HOSTS__PATH", hosts)
+	t.Setenv("APP_SFTP__KNOWN_HOSTS_PATH", hosts)
 
 	loaded := loadEnvOnly(t)
 

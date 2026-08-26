@@ -6,6 +6,24 @@ Versions v1.0.0 and later are Novisto fork releases and do not correspond to any
 
 ## [Unreleased]
 
+## [2.0.0]
+
+Upgrading requires changing the import path to `github.com/novisto/configuro/v2`, and renaming any
+environment variable the v1.1.x deprecation warnings named. Rename the variables first, confirm the
+warnings are gone, and only then bump: a name left in the old spelling now fails the load.
+
+### Removed
+
+- **The inverted underscore mapping, where `_` separated nesting levels and `__` escaped a literal underscore.** Deprecated in 1.1.0.
+- `WithDeprecationHandler`, which has nothing left to report now that the old scheme is an error rather than a warning.
+
+### Changed
+
+- **A name that resolves only under the removed scheme now fails the load** with an error naming its replacement, e.g. `env var "APP_DB_CONN__STR" uses the underscore-escaping scheme removed in v2; it names config key "db.conn_str", so rename it to "APP_DB__CONN_STR"`. The old spelling is still *recognised* purely so it can be rejected. Dropping the mapping outright would have left such a name matching nothing, leaving the field at its zero value with no error and no log line — reintroducing the silent-default failure the scheme change set out to remove.
+- Module path is now `github.com/novisto/configuro/v2`, as Go requires for a major version above v1.
+- The exported validation error types are renamed to the `XxxError` form the `errname` linter expects: `ErrValidationTag` to `ValidationTagError`, `ErrValidationFunc` to `ValidationFuncError`, and `ErrValidationErrors` to `ValidationErrors`. The linter is enabled again.
+- Go 1.25 to 1.26.
+
 ## [1.1.1]
 
 ### Fixed
@@ -48,7 +66,8 @@ Versions v1.0.0 and later are Novisto fork releases and do not correspond to any
 - Dependency updates; Go 1.24.
 - Fixed environment variable discovery for base64 values containing `=` by making the key capture non-greedy.
 
-[Unreleased]: https://github.com/novisto/configuro/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/novisto/configuro/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/novisto/configuro/compare/v1.1.1...v2.0.0
 [1.1.1]: https://github.com/novisto/configuro/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/novisto/configuro/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/novisto/configuro/compare/v1.0.0...v1.0.1

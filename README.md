@@ -6,8 +6,8 @@
 <h3 align="center">Opinionated configuration loading framework for Containerized and <a href="https://12factor.net/config">12-Factor</a> compliant applications.</h3>
 <h6 align="center">Read configurations from Environment Variables, and/or Configuration Files. With support to Environment Variables Expanding and Validation Methods.</h4>
 <p align="center">
-   <a href="https://pkg.go.dev/github.com/novisto/configuro">
-      <img src="https://pkg.go.dev/badge/github.com/novisto/configuro.svg" alt="Go Reference">
+   <a href="https://pkg.go.dev/github.com/novisto/configuro/v2">
+      <img src="https://pkg.go.dev/badge/github.com/novisto/configuro/v2.svg" alt="Go Reference">
    </a>
    <a href="https://github.com/novisto/configuro/actions/workflows/ci.yml">
       <img src="https://github.com/novisto/configuro/actions/workflows/ci.yml/badge.svg" alt="CI">
@@ -66,10 +66,10 @@ The method defined by Configuro allow you to implement [12-Factor's Config](http
 
 # Install
 ``` bash
-go get github.com/novisto/configuro
+go get github.com/novisto/configuro/v2
 ```
 ``` go
-import "github.com/novisto/configuro"
+import "github.com/novisto/configuro/v2"
 ```
 
 # Usage
@@ -137,13 +137,21 @@ Config keys are conventionally snake_case, so literal underscores are the common
 | `database.max_connections` | `CONFIG_DATABASE__MAX_CONNECTIONS` |
 | `deutschebank.sftp.known_hosts_path` | `CONFIG_DEUTSCHEBANK__SFTP__KNOWN_HOSTS_PATH` |
 
-##### Deprecated: the inverted scheme
+##### Removed in v2: the inverted scheme
 
 Before v1.1.0 the mapping was the other way round, `_` was the nesting separator and `__` escaped a literal underscore, so the last example was `CONFIG_DEUTSCHEBANK_SFTP__KNOWN__HOSTS__PATH`.
 
-Both spellings are still accepted, so existing variables keep working. A name that only resolves under the old scheme logs a deprecation warning naming its replacement; route those wherever you like with `configuro.WithDeprecationHandler(func(string))`, which defaults to `slog.Warn`. Support for the old scheme is removed in v2.0.0.
+v1.1.x accepted both spellings and warned about the old one. **v2 rejects it.** A name that resolves only under the old scheme fails the load with an error naming its replacement:
 
-A name that resolves to two *different* real fields under the two schemes is rejected at load time rather than silently binding one of them.
+```
+env var "CONFIG_DEUTSCHEBANK_SFTP__KNOWN__HOSTS__PATH" uses the underscore-escaping scheme removed
+in v2; it names config key "deutschebank.sftp.known_hosts_path", so rename it to
+"CONFIG_DEUTSCHEBANK__SFTP__KNOWN_HOSTS_PATH"
+```
+
+Failing loudly is the point. Simply dropping support would leave such a name matching nothing, and the field would sit at its zero value with no error and no log line — the exact silent failure this scheme change set out to remove. Upgrade by renaming every variable the v1.1.x warnings named, then bump to v2.
+
+A name that resolves to two *different* real fields under the two schemes is likewise rejected at load time rather than silently binding one of them.
 
 > **Why this matters:** a misspelled name binds a key that does not exist, and the field is then left at its zero value **silently**. If a setting is unexpectedly empty, check this mapping first.
 
