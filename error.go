@@ -7,8 +7,8 @@ import (
 	"go.uber.org/multierr"
 )
 
-// ValidationErrors is an error holding multiple validation errors.
-type ValidationErrors struct {
+// MultiValidationError is an error holding multiple validation errors.
+type MultiValidationError struct {
 	error
 }
 
@@ -57,8 +57,8 @@ func (e *ValidationFuncError) Error() string {
 	return fmt.Sprintf(`%s`, e.err)
 }
 
-// Errors returns the list of errors held inside ValidationErrors.
-func (e *ValidationErrors) Errors() []error {
+// Errors returns the list of errors held inside MultiValidationError.
+func (e *MultiValidationError) Errors() []error {
 	return multierr.Errors(e.error)
 }
 
@@ -73,6 +73,6 @@ func (e *ValidationFuncError) Unwrap() error {
 }
 
 // Unwrap to support errors IS|AS
-func (e *ValidationErrors) Unwrap() error {
+func (e *MultiValidationError) Unwrap() error {
 	return e.error
 }

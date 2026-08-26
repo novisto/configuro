@@ -19,6 +19,7 @@ linters:
     - contextcheck
     - copyloopvar
     - durationcheck
+    - errname
     - errorlint
     - gocritic
     - gomoddirectives

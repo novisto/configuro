@@ -12,9 +12,9 @@ type esSftp struct {
 }
 
 type esConfig struct {
-	Deutschebank struct {
+	Vendor struct {
 		Sftp esSftp `config:"sftp"`
-	} `config:"deutschebank"`
+	} `config:"vendor"`
 }
 
 // esAmbiguous declares both a nested "foo.bar" and a flat "foo_bar", so the single env var name
@@ -51,24 +51,24 @@ func esLoad(t *testing.T, target interface{}) error {
 
 func TestNewSchemeSpellingBindsNestedKey(t *testing.T) {
 	hosts := "host1.example.com ssh-ed25519 AAAA"
-	t.Setenv("APP_DEUTSCHEBANK__SFTP__KNOWN_HOSTS_PATH", hosts)
+	t.Setenv("APP_VENDOR__SFTP__KNOWN_HOSTS_PATH", hosts)
 
 	var loaded esConfig
 	if err := esLoad(t, &loaded); err != nil {
 		t.Fatalf("failed to load config: %v", err)
 	}
 
-	if loaded.Deutschebank.Sftp.KnownHostsPath != hosts {
+	if loaded.Vendor.Sftp.KnownHostsPath != hosts {
 		t.Errorf(
 			"expected current-scheme spelling to bind\n got: %q\nwant: %q",
-			loaded.Deutschebank.Sftp.KnownHostsPath,
+			loaded.Vendor.Sftp.KnownHostsPath,
 			hosts,
 		)
 	}
 }
 
 func TestNewSchemeSpellingProducesNoError(t *testing.T) {
-	t.Setenv("APP_DEUTSCHEBANK__SFTP__KNOWN_HOSTS_PATH", "value")
+	t.Setenv("APP_VENDOR__SFTP__KNOWN_HOSTS_PATH", "value")
 
 	var loaded esConfig
 	if err := esLoad(t, &loaded); err != nil {
@@ -80,7 +80,7 @@ func TestNewSchemeSpellingProducesNoError(t *testing.T) {
 // not an option, but neither is ignoring it: the name would bind nothing and leave the field at its
 // zero value, which is the silent-default failure the scheme change set out to remove.
 func TestLegacySchemeSpellingIsRejected(t *testing.T) {
-	t.Setenv("APP_DEUTSCHEBANK_SFTP_KNOWN__HOSTS__PATH", "value")
+	t.Setenv("APP_VENDOR_SFTP_KNOWN__HOSTS__PATH", "value")
 
 	var loaded esConfig
 	err := esLoad(t, &loaded)
@@ -88,10 +88,10 @@ func TestLegacySchemeSpellingIsRejected(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected legacy-scheme spelling to be rejected, got nil")
 	}
-	if !strings.Contains(err.Error(), "APP_DEUTSCHEBANK_SFTP_KNOWN__HOSTS__PATH") {
+	if !strings.Contains(err.Error(), "APP_VENDOR_SFTP_KNOWN__HOSTS__PATH") {
 		t.Errorf("expected error to name the offending env var, got: %v", err)
 	}
-	if !strings.Contains(err.Error(), "APP_DEUTSCHEBANK__SFTP__KNOWN_HOSTS_PATH") {
+	if !strings.Contains(err.Error(), "APP_VENDOR__SFTP__KNOWN_HOSTS_PATH") {
 		t.Errorf("expected error to name the replacement spelling, got: %v", err)
 	}
 }

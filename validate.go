@@ -29,9 +29,9 @@ func (c *Config) Validate(configStruct interface{}) error {
 		}
 	}
 
-	// cast errs to ValidationErrors if it is multierr, so callers see the package's error type rather than the 3rd party one
+	// cast errs to MultiValidationError if it is multierr, so callers see the package's error type rather than the 3rd party one
 	if len(multierr.Errors(errs)) > 1 {
-		return ValidationErrors{error: errs}
+		return MultiValidationError{error: errs}
 	}
 	return errs
 }

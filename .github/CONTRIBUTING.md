@@ -11,7 +11,7 @@ go test -race -shuffle=on ./...
 
 `-shuffle=on` is not optional in practice: tests in this package manipulate environment variables, and order-dependent leakage has caused real failures here before. Always use `t.Setenv` rather than `os.Setenv` so state is restored automatically.
 
-Linting uses the shared monovisto configuration in `.golangci.yml`:
+Linting uses the configuration in `.golangci.yml`:
 
 ```bash
 golangci-lint run ./...

@@ -920,10 +920,10 @@ nested:
 	if err == nil {
 		t.Fatal("Validation with Tags was bypassed.")
 	}
-	var errsType configuro.ValidationErrors
+	var errsType configuro.MultiValidationError
 	ok := errors.As(err, &errsType)
 	if !ok {
-		t.Fatal("Validation with Tags didn't return ValidationErrors when multi error happen.")
+		t.Fatal("Validation with Tags didn't return MultiValidationError when multi error happen.")
 	}
 
 	Errs := errsType.Errors()

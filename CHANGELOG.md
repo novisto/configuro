@@ -21,7 +21,7 @@ warnings are gone, and only then bump: a name left in the old spelling now fails
 
 - **A name that resolves only under the removed scheme now fails the load** with an error naming its replacement, e.g. `env var "APP_DB_CONN__STR" uses the underscore-escaping scheme removed in v2; it names config key "db.conn_str", so rename it to "APP_DB__CONN_STR"`. The old spelling is still *recognised* purely so it can be rejected. Dropping the mapping outright would have left such a name matching nothing, leaving the field at its zero value with no error and no log line — reintroducing the silent-default failure the scheme change set out to remove.
 - Module path is now `github.com/novisto/configuro/v2`, as Go requires for a major version above v1.
-- The exported validation error types are renamed to the `XxxError` form the `errname` linter expects: `ErrValidationTag` to `ValidationTagError`, `ErrValidationFunc` to `ValidationFuncError`, and `ErrValidationErrors` to `ValidationErrors`. The linter is enabled again.
+- The exported validation error types are renamed to the `XxxError` form the `errname` linter expects: `ErrValidationTag` to `ValidationTagError`, `ErrValidationFunc` to `ValidationFuncError`, and `ErrValidationErrors` to `MultiValidationError`. The linter is enabled again.
 - Go 1.25 to 1.26.
 
 ## [1.1.1]

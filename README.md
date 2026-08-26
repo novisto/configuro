@@ -135,18 +135,18 @@ Config keys are conventionally snake_case, so literal underscores are the common
 | `port` | `CONFIG_PORT` |
 | `database.host` | `CONFIG_DATABASE__HOST` |
 | `database.max_connections` | `CONFIG_DATABASE__MAX_CONNECTIONS` |
-| `deutschebank.sftp.known_hosts_path` | `CONFIG_DEUTSCHEBANK__SFTP__KNOWN_HOSTS_PATH` |
+| `vendor.sftp.known_hosts_path` | `CONFIG_VENDOR__SFTP__KNOWN_HOSTS_PATH` |
 
 ##### Removed in v2: the inverted scheme
 
-Before v1.1.0 the mapping was the other way round, `_` was the nesting separator and `__` escaped a literal underscore, so the last example was `CONFIG_DEUTSCHEBANK_SFTP__KNOWN__HOSTS__PATH`.
+Before v1.1.0 the mapping was the other way round, `_` was the nesting separator and `__` escaped a literal underscore, so the last example was `CONFIG_VENDOR_SFTP__KNOWN__HOSTS__PATH`.
 
 v1.1.x accepted both spellings and warned about the old one. **v2 rejects it.** A name that resolves only under the old scheme fails the load with an error naming its replacement:
 
 ```text
-env var "CONFIG_DEUTSCHEBANK_SFTP__KNOWN__HOSTS__PATH" uses the underscore-escaping scheme removed
-in v2; it names config key "deutschebank.sftp.known_hosts_path", so rename it to
-"CONFIG_DEUTSCHEBANK__SFTP__KNOWN_HOSTS_PATH"
+env var "CONFIG_VENDOR_SFTP__KNOWN__HOSTS__PATH" uses the underscore-escaping scheme removed
+in v2; it names config key "vendor.sftp.known_hosts_path", so rename it to
+"CONFIG_VENDOR__SFTP__KNOWN_HOSTS_PATH"
 ```
 
 Failing loudly is the point. Simply dropping support would leave such a name matching nothing, and the field would sit at its zero value with no error and no log line — the exact silent failure this scheme change set out to remove. Upgrade by renaming every variable the v1.1.x warnings named, then bump to v2.
@@ -208,7 +208,7 @@ The above settings can be changed upon constructing the configuro object via pas
 - Configuro Validate Config Structs using two methods.
     1. Using [Validation Tags](https://godoc.org/github.com/go-playground/validator) for quick validations.
     2. Using `Validatable` Interface that will be called on any type that implements it recursively, also on each element of a Map or a Slice.
-- Validation returns an error of type `configuro.ValidationErrors` if more than one error occurred.
+- Validation returns an error of type `configuro.MultiValidationError` if more than one error occurred.
 - It can be configured to not recursively validate types with `Validatable` Interface. (default: recursively)
 - It can be configured to stop at the first error. (default: false)
 - It can be configured to not use Validation Tags. (default: false)
