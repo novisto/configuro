@@ -73,7 +73,7 @@ func (c *Config) loadInternal(key string, configStruct interface{}) error {
 	}
 
 	if c.envLoad {
-		err = c.reportEnvSchemeUsage(key, &md)
+		err = c.validateEnvSchemeUsage(key, &md)
 		if err != nil {
 			return err
 		}
@@ -124,10 +124,11 @@ func (c *Config) bindAllEnvsWithPrefix() {
 		}
 		c.envBindings = append(c.envBindings, binding)
 
-		// Both spellings are registered; whichever names a real field wins, and a name that
-		// resolves under both is reported as ambiguous after unmarshalling. The env var name is
-		// passed explicitly so that viper looks it up verbatim instead of deriving it from the
-		// key, which it cannot do for two schemes at once.
+		// The legacy spelling is still registered, but only so that unmarshalling reveals whether
+		// it names a real field; validateEnvSchemeUsage then rejects the load. Detecting it is the
+		// whole point: an unrecognised name would otherwise bind nothing and leave the field at its
+		// zero value, silently. The env var name is passed explicitly so that viper looks it up
+		// verbatim instead of deriving it from the key, which it cannot do for two schemes at once.
 		c.bindEnvKey(binding.legacyKey, name)
 		if binding.newKey != binding.legacyKey {
 			c.bindEnvKey(binding.newKey, name)
@@ -143,10 +144,11 @@ func (c *Config) bindEnvKey(key, envName string) {
 	}
 }
 
-// reportEnvSchemeUsage warns about env vars that only resolved under the deprecated scheme and
-// rejects any whose name means two different real fields. Names matching neither scheme are
-// ignored: carrying the prefix without naming a config key is routine (e.g. APP_CONFIG_PATH).
-func (c *Config) reportEnvSchemeUsage(key string, md *mapstructure.Metadata) error {
+// validateEnvSchemeUsage rejects env var names that do not follow the current underscore-escaping
+// scheme: one that resolves only under the scheme removed in v2, and one whose name means two
+// different real fields. Names matching neither scheme are ignored: carrying the prefix without
+// naming a config key is routine (e.g. APP_CONFIG_PATH).
+func (c *Config) validateEnvSchemeUsage(key string, md *mapstructure.Metadata) error {
 	matched := make(map[string]struct{}, len(md.Keys))
 	for _, matchedKey := range md.Keys {
 		full := strings.ToLower(matchedKey)
@@ -168,15 +170,18 @@ func (c *Config) reportEnvSchemeUsage(key string, md *mapstructure.Metadata) err
 		switch {
 		case legacyMatched && newMatched:
 			errs = multierr.Append(errs, fmt.Errorf(
-				"env var %q is ambiguous: it resolves to both %q (deprecated scheme) and %q (current scheme); rename the setting or the env var",
+				"env var %q is ambiguous: it resolves to both %q (scheme removed in v2) and %q (current scheme); rename the setting or the env var",
 				binding.name,
 				binding.legacyKey,
 				binding.newKey,
 			))
 		case legacyMatched:
-			c.deprecationHandler(fmt.Sprintf(
-				"env var %q uses the deprecated underscore-escaping scheme for config key %q; rename it to %q",
-				binding.name, binding.legacyKey, c.newSchemeEnvName(binding.legacyKey)))
+			errs = multierr.Append(errs, fmt.Errorf(
+				"env var %q uses the underscore-escaping scheme removed in v2; it names config key %q, so rename it to %q",
+				binding.name,
+				binding.legacyKey,
+				c.newSchemeEnvName(binding.legacyKey),
+			))
 		}
 	}
 

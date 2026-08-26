@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/novisto/configuro"
+	"github.com/novisto/configuro/v2"
 	"go.uber.org/multierr"
 )
 
@@ -74,12 +74,12 @@ func TestEnvVarsEscaping(t *testing.T) {
 	}
 
 	// Set Values
-	t.Setenv("CONFIG_NESTED_KEY_A", "A")
-	t.Setenv("CONFIG_NESTED_KEY_B", "B")
-	t.Setenv("CONFIG_NESTED_KEY__A_A", "AA")
-	t.Setenv("CONFIG_NESTED_KEY__A_B", "AB")
-	t.Setenv("CONFIG_NESTED_KEY-B_A", "BA")
-	t.Setenv("CONFIG_NESTED_KEY-B_B", "BB")
+	t.Setenv("CONFIG_NESTED__KEY__A", "A")
+	t.Setenv("CONFIG_NESTED__KEY__B", "B")
+	t.Setenv("CONFIG_NESTED__KEY_A__A", "AA")
+	t.Setenv("CONFIG_NESTED__KEY_A__B", "AB")
+	t.Setenv("CONFIG_NESTED__KEY-B__A", "BA")
+	t.Setenv("CONFIG_NESTED__KEY-B__B", "BB")
 
 	tests := []test{
 		{name: "Renaming", config: envOnlyWithoutPrefix, expected: Example{
@@ -144,11 +144,11 @@ func TestLoadFromEnvVarsOnly(t *testing.T) {
 	}
 
 	// Set osEnvVars
-	t.Setenv("PREFIX_NESTED_KEY_A", "X")
-	t.Setenv("PREFIX_NESTED_KEY_B", "Y")
-	t.Setenv("CONFIG_NESTED_KEY_A", "A=")
-	t.Setenv("CONFIG_NESTED_KEY_B", "B")
-	t.Setenv("CONFIG_NESTED_KEY_EMPTY", "")
+	t.Setenv("PREFIX_NESTED__KEY__A", "X")
+	t.Setenv("PREFIX_NESTED__KEY__B", "Y")
+	t.Setenv("CONFIG_NESTED__KEY__A", "A=")
+	t.Setenv("CONFIG_NESTED__KEY__B", "B")
+	t.Setenv("CONFIG_NESTED__KEY__EMPTY", "")
 
 	tests := []test{
 		{name: "withoutPrefix", config: envOnlyWithDefaultPrefix, expected: Example{Nested{Key: Key{
@@ -191,14 +191,14 @@ func TestLoadDotEnv(t *testing.T) {
 
 	// Write Config to File
 	dotEnvFile.WriteString(`
-PREFIX_NESTED_KEY_A: XXX
-PREFIX_NESTED_KEY_B: YYY
-#PREFIX_NESTED_KEY_B: XYZ
-PREFIX_NESTED_EMPTY:
-#PREFIX_NESTED_EMPTY: FD
-CONFIG_NESTED_KEY_A: A
-CONFIG_NESTED_KEY_B: B
-CONFIG_NESTED_KEY_EMPTY:
+PREFIX_NESTED__KEY__A: XXX
+PREFIX_NESTED__KEY__B: YYY
+#PREFIX_NESTED__KEY__B: XYZ
+PREFIX_NESTED__EMPTY:
+#PREFIX_NESTED__EMPTY: FD
+CONFIG_NESTED__KEY__A: A
+CONFIG_NESTED__KEY__B: B
+CONFIG_NESTED__KEY__EMPTY:
     `)
 
 	envOnlyWithPrefix, err := configuro.NewConfig(
@@ -871,7 +871,7 @@ nested:
 		t.Fatal("Validation with Tags was bypassed.")
 	} else {
 		_ = err.Error()
-		errx := &configuro.ErrValidationTag{}
+		errx := &configuro.ValidationTagError{}
 		ok := errors.As(err, &errx)
 		if !ok {
 			t.Fatal("Validation with Tags Returned Wrong Error Type.")
@@ -920,16 +920,16 @@ nested:
 	if err == nil {
 		t.Fatal("Validation with Tags was bypassed.")
 	}
-	var errsType configuro.ErrValidationErrors
+	var errsType configuro.MultiValidationError
 	ok := errors.As(err, &errsType)
 	if !ok {
-		t.Fatal("Validation with Tags didn't return ErrValidationErrors when multi error happen.")
+		t.Fatal("Validation with Tags didn't return MultiValidationError when multi error happen.")
 	}
 
 	Errs := errsType.Errors()
 
 	for _, err := range Errs {
-		errValidationTag := &configuro.ErrValidationTag{}
+		errValidationTag := &configuro.ValidationTagError{}
 		ok := errors.As(err, &errValidationTag)
 		if !ok {
 			t.Fatal("Validation with Tags Returned Wrong Error Type.")
@@ -982,7 +982,7 @@ nested:
 		t.Fatal("Validation using validator interface was bypassed.")
 	} else {
 		for _, err := range Errs {
-			errx := &configuro.ErrValidationFunc{}
+			errx := &configuro.ValidationFuncError{}
 			ok := errors.As(err, &errx)
 			if !ok {
 				t.Fatal("Validation using validator interface Returned Wrong Error Type.")
@@ -1039,7 +1039,7 @@ nested:
 		t.Fatal("Validation using validator interface was bypassed.")
 	} else {
 		for _, err := range Errs {
-			errValidationFunc := &configuro.ErrValidationFunc{}
+			errValidationFunc := &configuro.ValidationFuncError{}
 			ok := errors.As(err, &errValidationFunc)
 			if !ok {
 				t.Fatal("Validation using validator interface Returned Wrong Error Type.")
@@ -1092,7 +1092,7 @@ nested:
 		t.Fatal("Validation using validator interface was bypassed.")
 	} else {
 		for _, err := range Errs {
-			errValidationFunc := &configuro.ErrValidationFunc{}
+			errValidationFunc := &configuro.ValidationFuncError{}
 			ok := errors.As(err, &errValidationFunc)
 			if !ok {
 				t.Fatal("Validation using validator interface Returned Wrong Error Type.")

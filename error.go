@@ -7,33 +7,33 @@ import (
 	"go.uber.org/multierr"
 )
 
-// ErrValidationErrors Error that hold multiple errors.
-type ErrValidationErrors struct {
+// MultiValidationError is an error holding multiple validation errors.
+type MultiValidationError struct {
 	error
 }
 
-// ErrValidationTag Error if validation failed by a tag
-type ErrValidationTag struct {
+// ValidationTagError is returned when validation failed by a tag.
+type ValidationTagError struct {
 	field   string
 	message string
 	err     error
 	tag     string
 }
 
-// ErrValidationFunc Error if validation failed by Validatable Interface.
-type ErrValidationFunc struct {
+// ValidationFuncError is returned when validation failed by the Validatable interface.
+type ValidationFuncError struct {
 	field string
 	err   error
 }
 
-func newErrFieldTagValidation(field validator.FieldError, message string) *ErrValidationTag {
+func newErrFieldTagValidation(field validator.FieldError, message string) *ValidationTagError {
 	// validator.FieldError embeds error, so this holds for every real implementation.
 	var fieldErr error
 	if asErr, isErr := field.(error); isErr {
 		fieldErr = asErr
 	}
 
-	return &ErrValidationTag{
+	return &ValidationTagError{
 		field:   field.Namespace(),
 		message: message,
 		err:     fieldErr,
@@ -41,38 +41,38 @@ func newErrFieldTagValidation(field validator.FieldError, message string) *ErrVa
 	}
 }
 
-func newErrValidate(field string, err error) *ErrValidationFunc {
+func newErrValidate(field string, err error) *ValidationFuncError {
 	// TODO Get field name for extra context (need to update the recursive validate function to supply the path of the err)
-	return &ErrValidationFunc{
+	return &ValidationFuncError{
 		field: field,
 		err:   err,
 	}
 }
 
-func (e *ErrValidationTag) Error() string {
+func (e *ValidationTagError) Error() string {
 	return fmt.Sprintf(`%s: %s`, e.field, e.message)
 }
 
-func (e *ErrValidationFunc) Error() string {
+func (e *ValidationFuncError) Error() string {
 	return fmt.Sprintf(`%s`, e.err)
 }
 
-// Errors Return a list of Errors held inside ErrValidationErrors.
-func (e *ErrValidationErrors) Errors() []error {
+// Errors returns the list of errors held inside MultiValidationError.
+func (e *MultiValidationError) Errors() []error {
 	return multierr.Errors(e.error)
 }
 
 // Unwrap to support errors IS|AS
-func (e *ErrValidationTag) Unwrap() error {
+func (e *ValidationTagError) Unwrap() error {
 	return e.err
 }
 
 // Unwrap to support errors IS|AS
-func (e *ErrValidationFunc) Unwrap() error {
+func (e *ValidationFuncError) Unwrap() error {
 	return e.err
 }
 
 // Unwrap to support errors IS|AS
-func (e *ErrValidationErrors) Unwrap() error {
+func (e *MultiValidationError) Unwrap() error {
 	return e.error
 }
